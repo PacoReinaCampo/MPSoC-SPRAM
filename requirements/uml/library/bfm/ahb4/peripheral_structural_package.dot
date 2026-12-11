@@ -1,22 +1,26 @@
-digraph finite_state_machine {
-	fontname="Helvetica,Arial,sans-serif"
-	node [fontname="Helvetica,Arial,sans-serif"]
-	edge [fontname="Helvetica,Arial,sans-serif"]
-	rankdir=LR;
-	node [shape = doublecircle]; 0 3 4 8;
-	node [shape = circle];
-	0 -> 2 [label = "SS(B)"];
-	0 -> 1 [label = "SS(S)"];
-	1 -> 3 [label = "S($end)"];
-	2 -> 6 [label = "SS(b)"];
-	2 -> 5 [label = "SS(a)"];
-	2 -> 4 [label = "S(A)"];
-	5 -> 7 [label = "S(b)"];
-	5 -> 5 [label = "S(a)"];
-	6 -> 6 [label = "S(b)"];
-	6 -> 5 [label = "S(a)"];
-	7 -> 8 [label = "S(b)"];
-	7 -> 5 [label = "S(a)"];
-	8 -> 6 [label = "S(b)"];
-	8 -> 5 [label = "S(a)"];
+digraph "AHB4_SPRAM_Package diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="AHB4 SPRAM | Package diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+core [label="<<package>>\nspram.core",shape=folder];
+types [label="<<package>>\nspram.types",shape=folder];
+cfg [label="<<package>>\nspram.configuration",shape=folder];
+bus [label="<<package>>\nspram.bus.ahb4",shape=folder];
+rtl [label="<<package>>\nspram.rtl",shape=folder];
+models [label="<<package>>\nspram.reference_models",shape=folder];
+tests [label="<<package>>\nspram.verification",shape=folder];
+docs [label="<<package>>\nspram.uml",shape=folder];
+core -> types [label="<<import>>",style=dashed];
+core -> cfg [label="<<import>>",style=dashed];
+bus -> core [label="<<use>>",style=dashed];
+bus -> types [label="<<import>>",style=dashed];
+rtl -> bus [label="<<realize>>",style=dashed];
+models -> core [label="<<realize>>",style=dashed];
+tests -> rtl [label="<<verify>>",style=dashed];
+tests -> models [label="<<use>>",style=dashed];
+docs -> core [label="<<document>>",style=dashed];
+docs -> bus [label="<<document>>",style=dashed];
+n [label="AMBA AHB-Lite | 256 x 32 bits = 1024 bytes | registered read; synchronous byte write\nWindow: 0x40000000..0x400003FF (byte addresses). Little-endian. Reset clears\ncontrol, not memory contents.\nNONSEQ/SINGLE only; byte, halfword and word sizes (HSIZE 0..2), naturally aligned.\nNo locked or burst transactions. Derive write byte enables from HSIZE and address.\nDuring completion latch next valid address if HREADY=1. HPROT is not used for access\npolicy.\nHRESP=ERROR for two cycles: HREADYOUT=0 then 1.\nPackages describe proposed logical source organization; DOT files have no imports.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+cfg -> n [label="",style=invis];
+
 }

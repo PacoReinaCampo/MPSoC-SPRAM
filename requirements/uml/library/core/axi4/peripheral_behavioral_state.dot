@@ -1,78 +1,33 @@
-digraph behavioral_state_axi4 {
-  node [shape = circle, style=filled, fillcolor=lightblue];
+digraph "AXI4_SPRAM_State machine diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="AXI4 SPRAM | State machine diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+subgraph cluster_bus { label="Bus protocol controller | AMBA AXI4"; color="#AABBCD"; style=rounded;
+bus_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+bus_init -> bus_EMPTY [label=""];
+bus_EMPTY [label="EMPTY",style="rounded,filled"];
+bus_COLLECT_W [label="COLLECT_W",style="rounded,filled"];
+bus_ISSUE [label="ISSUE",style="rounded,filled"];
+bus_HOLD_RSP [label="HOLD_RSP",style="rounded,filled"];
+bus_EMPTY -> bus_COLLECT_W [label="AW or W handshake"];
+bus_COLLECT_W -> bus_COLLECT_W [label="missing channel; accept only missing AW/W"];
+bus_COLLECT_W -> bus_ISSUE [label="both AW and W captured"];
+bus_EMPTY -> bus_ISSUE [label="AR handshake (no AW/W offer)"];
+bus_ISSUE -> bus_HOLD_RSP [label="valid / single memory operation"];
+bus_ISSUE -> bus_HOLD_RSP [label="invalid / local response, no memory operation"];
+bus_HOLD_RSP -> bus_HOLD_RSP [label="!BREADY or !RREADY; hold ID/status/data"];
+bus_HOLD_RSP -> bus_EMPTY [label="B or R handshake"];
+}
+subgraph cluster_mem { label="Single-port request lifecycle"; color="#AABBCD"; style=rounded;
+mem_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+mem_init -> mem_FREE [label=""];
+mem_FREE [label="FREE",style="rounded,filled"];
+mem_ISSUED [label="ISSUED",style="rounded,filled"];
+mem_FREE -> mem_ISSUED [label="valid captured request / read or masked write at edge"];
+mem_ISSUED -> mem_FREE [label="response retired / release slot"];
+mem_FREE -> mem_FREE [label="invalid or no request / no memory operation"];
+}
+n [label="AMBA AXI4 | 256 x 32 bits = 1024 bytes | registered read; synchronous byte write\nWindow: 0x40000000..0x400003FF (byte addresses). Little-endian. Reset clears\ncontrol, not memory contents.\nSingle-beat aligned 32-bit subset: AxLEN=0, AxSIZE=2, AxLOCK=0, WLAST=1. Bursts,\nexclusives and narrow AxSIZE are outside the supported contract. Byte writes via\nWSTRB; zero strobe is a successful no-op. One global transaction slot; hold B/R\nstable under backpressure.\nInvalid single-beat address: DECERR for window miss, SLVERR for misalignment. Hold\nresponse until READY.\nReset cancels pending protocol state; no rollback of committed memory writes.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+bus_EMPTY -> n [label="",style=invis];
 
-  // Estados
-  IDLE [label="IDLE"];
-  READ_ADDRESS_PHASE [label="READ ADDRESS\nPHASE"];
-  WRITE_ADDRESS_PHASE [label="WRITE ADDRESS\nPHASE"];
-  READ_DATA_PHASE [label="READ DATA\nPHASE"];
-  WRITE_DATA_PHASE [label="WRITE DATA\nPHASE"];
-  RESPONSE [label="RESPONSE"];
-  ERROR [label="ERROR"];
-
-  // Transiciones
-  IDLE -> READ_ADDRESS_PHASE [label="Read\nAddress\nRequest"];
-  IDLE -> WRITE_ADDRESS_PHASE [label="Write\nAddress\nRequest"];
-  READ_ADDRESS_PHASE -> READ_DATA_PHASE [label="Read\nAddress\nAcknowledge"];
-  READ_ADDRESS_PHASE -> ERROR [label="Read\nAddress\nError"];
-  WRITE_ADDRESS_PHASE -> WRITE_DATA_PHASE [label="Write\nAddress\nAcknowledge"];
-  WRITE_ADDRESS_PHASE -> ERROR [label="Write\nAddress\nError"];
-  READ_DATA_PHASE -> RESPONSE [label="Read\nAcknowledge"];
-  READ_DATA_PHASE -> ERROR [label="Read\nError"];
-  WRITE_DATA_PHASE -> RESPONSE [label="Write\nAcknowledge"];
-  WRITE_DATA_PHASE -> ERROR [label="Write\nError"];
-  RESPONSE -> IDLE [label="Reset"];
-  ERROR -> IDLE [label="Reset"];
-
-  // Subestados de la fase de dirección de lectura
-  subgraph cluster_read_address_phase {
-    label = "READ ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_READ_ADDRESS [label="WAIT"];
-    READ_ADDRESS_REQUEST [label="READ ADDRESS\nREQUEST"];
-    WAIT_READ_ADDRESS -> READ_ADDRESS_REQUEST [label="Start"];
-    READ_ADDRESS_REQUEST -> READ_ADDRESS_PHASE [label="Address\nRequest"];
-    READ_ADDRESS_PHASE -> WAIT_READ_ADDRESS [label="Reset"];
-  }
-
-  // Subestados de la fase de dirección de escritura
-  subgraph cluster_write_address_phase {
-    label = "WRITE ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_WRITE_ADDRESS [label="WAIT"];
-    WRITE_ADDRESS_REQUEST [label="WRITE ADDRESS\nREQUEST"];
-    WAIT_WRITE_ADDRESS -> WRITE_ADDRESS_REQUEST [label="Start"];
-    WRITE_ADDRESS_REQUEST -> WRITE_ADDRESS_PHASE [label="Address\nRequest"];
-    WRITE_ADDRESS_PHASE -> WAIT_WRITE_ADDRESS [label="Reset"];
-  }
-
-  // Subestados de la fase de datos de lectura
-  subgraph cluster_read_data_phase {
-    label = "READ DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_READ_DATA [label="WAIT"];
-    DATA_REQUEST [label="READ DATA\nREQUEST"];
-    WAIT_READ_DATA -> DATA_REQUEST [label="Start"];
-    DATA_REQUEST -> READ_DATA_PHASE [label="Data\nRequest"];
-    READ_DATA_PHASE -> WAIT_READ_DATA [label="Reset"];
-  }
-
-  // Subestados de la fase de datos de escritura
-  subgraph cluster_write_data_phase {
-    label = "WRITE DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_WRITE_DATA [label="WAIT"];
-    DATA_RESPONSE [label="WRITE DATA\nREQUEST"];
-    WAIT_WRITE_DATA -> DATA_RESPONSE [label="Start"];
-    DATA_RESPONSE -> WRITE_DATA_PHASE [label="Data\nRequest"];
-    WRITE_DATA_PHASE -> WAIT_WRITE_DATA [label="Reset"];
-  }
 }

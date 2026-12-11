@@ -1,22 +1,19 @@
-digraph finite_state_machine {
-	fontname="Helvetica,Arial,sans-serif"
-	node [fontname="Helvetica,Arial,sans-serif"]
-	edge [fontname="Helvetica,Arial,sans-serif"]
-	rankdir=LR;
-	node [shape = doublecircle]; 0 3 4 8;
-	node [shape = circle];
-	0 -> 2 [label = "SS(B)"];
-	0 -> 1 [label = "SS(S)"];
-	1 -> 3 [label = "S($end)"];
-	2 -> 6 [label = "SS(b)"];
-	2 -> 5 [label = "SS(a)"];
-	2 -> 4 [label = "S(A)"];
-	5 -> 7 [label = "S(b)"];
-	5 -> 5 [label = "S(a)"];
-	6 -> 6 [label = "S(b)"];
-	6 -> 5 [label = "S(a)"];
-	7 -> 8 [label = "S(b)"];
-	7 -> 5 [label = "S(a)"];
-	8 -> 6 [label = "S(b)"];
-	8 -> 5 [label = "S(a)"];
+digraph "WB_SPRAM_Object diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="WB SPRAM | Object diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+host [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>master0 : BusMaster</B></TD></TR><TR><TD ALIGN="LEFT">operation = read<BR ALIGN="LEFT"/>address = 0x40000000</TD></TR><TR><TD ALIGN="LEFT">example snapshot after masked write</TD></TR></TABLE>>];
+dev [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>sp0 : SPRAMPeripheral</B></TD></TR><TR><TD ALIGN="LEFT">base = 0x40000000<BR ALIGN="LEFT"/>depth = 256<BR ALIGN="LEFT"/>width = 32</TD></TR><TR><TD ALIGN="LEFT">reset not asserted</TD></TR></TABLE>>];
+array [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>mem0 : StaticRAM</B></TD></TR><TR><TD ALIGN="LEFT">word[0] = 0x1122AA44<BR ALIGN="LEFT"/>word[1] = unspecified<BR ALIGN="LEFT"/>remaining words = unspecified</TD></TR><TR><TD ALIGN="LEFT">after write lane 1 = 0xAA</TD></TR></TABLE>>];
+request [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>write0 : MemoryRequest</B></TD></TR><TR><TD ALIGN="LEFT">index = 0<BR ALIGN="LEFT"/>byte mask = 0x02<BR ALIGN="LEFT"/>data = 0x0000AA00</TD></TR><TR><TD ALIGN="LEFT">historical committed write; not pending</TD></TR></TABLE>>];
+response [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>read0 : ResponseLatch</B></TD></TR><TR><TD ALIGN="LEFT">data = 0x1122AA44<BR ALIGN="LEFT"/>valid = true; status = OK</TD></TR><TR><TD ALIGN="LEFT">held until terminal response</TD></TR></TABLE>>];
+host -> dev [label="access"];
+dev -> array [label="owns"];
+dev -> response [label="current read result"];
+request -> array [label="prior update",style=dashed];
+map [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#AABBCD"><TR><TD COLSPAN="2" BGCOLOR="#DCE8F3"><B>Memory window (example; no control registers)</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Field</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Value</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">BASE_ADDR</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x40000000</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">LAST_ADDR</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x400003FF</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">DEPTH</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">256</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">DATA_WIDTH</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">32</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">BYTE_LANES</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">4</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">INDEX</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">(byte_address - BASE_ADDR) / 4 (floor)</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">Reset</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">contents unchanged / initially unspecified</TD></TR></TABLE>>];
+array -> map [label="",style=invis];
+n [label="Wishbone B4 Classic | 256 x 32 bits = 1024 bytes | registered read; synchronous byte\nwrite\nWindow: 0x40000000..0x400003FF (byte addresses). Little-endian. Reset clears\ncontrol, not memory contents.\nClassic single-beat profile, byte addressing with aligned 32-bit addresses. SEL\nselects byte lanes; read returns selected lanes with others zero. Zero select write\nno-op. Master holds CYC/STB to termination; early withdrawal outside contract; no\npipelined CTI/BTE.\nERR_O=1, ACK_O=0 for invalid access; no memory operation.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+map -> n [label="",style=invis];
+
 }

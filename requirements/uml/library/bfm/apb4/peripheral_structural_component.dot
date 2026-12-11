@@ -1,22 +1,27 @@
-digraph finite_state_machine {
-	fontname="Helvetica,Arial,sans-serif"
-	node [fontname="Helvetica,Arial,sans-serif"]
-	edge [fontname="Helvetica,Arial,sans-serif"]
-	rankdir=LR;
-	node [shape = doublecircle]; 0 3 4 8;
-	node [shape = circle];
-	0 -> 2 [label = "SS(B)"];
-	0 -> 1 [label = "SS(S)"];
-	1 -> 3 [label = "S($end)"];
-	2 -> 6 [label = "SS(b)"];
-	2 -> 5 [label = "SS(a)"];
-	2 -> 4 [label = "S(A)"];
-	5 -> 7 [label = "S(b)"];
-	5 -> 5 [label = "S(a)"];
-	6 -> 6 [label = "S(b)"];
-	6 -> 5 [label = "S(a)"];
-	7 -> 8 [label = "S(b)"];
-	7 -> 5 [label = "S(a)"];
-	8 -> 6 [label = "S(b)"];
-	8 -> 5 [label = "S(a)"];
+digraph "APB4_SPRAM_Component diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="APB4 SPRAM | Component diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+host [label="<<external component>>\nBus master"];
+subgraph cluster_device { label="<<component>> SPRAM peripheral"; color="#AABBCD"; style=rounded;
+target [label="<<component>>\nAPB4 target interface"];
+decode [label="<<component>>\nWindow / alignment decoder"];
+lanes [label="<<component>>\nByte lane generator"];
+ctrl [label="<<component>>\nSingle-port controller"];
+ram [label="<<component>>\nStatic RAM 256 x 32"];
+rsp [label="<<component>>\nResponse latch / status encoder"];
+}
+clock [label="PCLK / PRESETn",shape=plaintext];
+host -> target [label="AMBA APB4",dir=both];
+target -> decode [label="request"];
+decode -> lanes [label="address / size / mask"];
+lanes -> ctrl [label="index / byte enables"];
+target -> ctrl [label="write data / direction"];
+ctrl -> ram [label="one port: index / CE / WE / D",dir=both];
+ctrl -> rsp [label="read data / result"];
+rsp -> target [label="read / response"];
+clock -> ctrl [label="clock / reset"];
+n [label="AMBA APB4 | 256 x 32 bits = 1024 bytes | registered read; synchronous byte write\nWindow: 0x40000000..0x400003FF (byte addresses). Little-endian. Reset clears\ncontrol, not memory contents.\nAligned 32-bit word addresses; byte writes via PSTRB, zero strobe no-op. PSTRB=0 on\nreads. Hold request stable through ACCESS until PREADY. PPROT has no policy effect.\nPREADY=1 and PSLVERR=1 in terminal ACCESS; no memory operation.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+ram -> n [label="",style=invis];
+
 }

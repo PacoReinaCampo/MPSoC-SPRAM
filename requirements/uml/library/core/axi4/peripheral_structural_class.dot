@@ -1,24 +1,28 @@
-digraph structural_class_axi4 {
-  // axi4 bus node
-  axi4_bus [label="{axi4 bus|+ ClockFrequency : int|+ DataWidth : int|+ SupportsBurst : bool|+ SupportsMultiMaster : bool|+ SupportsProtocols : bool}" shape=record];
-  
-  // axi4 Master node
-  axi4Master [label="{axi4Master|+ ID : int|+ Priority : int}" shape=record];
-  
-  // axi4 Slave node
-  axi4Slave [label="{axi4Slave|+ ID : int}" shape=record];
-  
-  // axi4 bus to axi4 Master relationship
-  axi4_bus -> axi4Master [label="Controls"];
-  
-  // axi4 bus to axi4 Slave relationship
-  axi4_bus -> axi4Slave [label="Connected to"];
-  
-  // Additional attributes for axi4 Master
-  axi4Master -> axi4_Arbitration [label="Uses"];
-  axi4_Arbitration [label="{axi4_Arbitration|+ ArbitrationType : string}" shape=record];
-  
-  // Additional attributes for axi4 Slave
-  axi4Slave -> axi4_Protocol [label="Uses"];
-  axi4_Protocol [label="{axi4_Protocol|+ ProtocolVersion : string}" shape=record];
+digraph "AXI4_SPRAM_Class diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="AXI4 SPRAM | Class diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+device [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>SPRAMPeripheral</B></TD></TR><TR><TD ALIGN="LEFT">BASE_ADDR : Address = 0x40000000<BR ALIGN="LEFT"/>DEPTH : Integer = 256<BR ALIGN="LEFT"/>DATA_WIDTH : Integer = 32</TD></TR><TR><TD ALIGN="LEFT">+ resetControl()<BR ALIGN="LEFT"/>+ evaluate()<BR ALIGN="LEFT"/>+ tick()</TD></TR></TABLE>>];
+adapter [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>BusAdapter</B></TD></TR><TR><TD ALIGN="LEFT">protocol : String<BR ALIGN="LEFT"/>dataWidth : Integer</TD></TR><TR><TD ALIGN="LEFT">+ decodeRequest()<BR ALIGN="LEFT"/>+ encodeResponse()</TD></TR></TABLE>>];
+specific [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>AXI4Adapter</B></TD></TR><TR><TD ALIGN="LEFT">AMBA AXI4<BR ALIGN="LEFT"/>clock : ACLK</TD></TR><TR><TD ALIGN="LEFT">+ sampleBus()<BR ALIGN="LEFT"/>+ driveBus()</TD></TR></TABLE>>];
+decoder [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>AddressDecoder</B></TD></TR><TR><TD ALIGN="LEFT">base : Address<BR ALIGN="LEFT"/>limit : Address (exclusive)</TD></TR><TR><TD ALIGN="LEFT">+ contains(address, size)<BR ALIGN="LEFT"/>+ index(address)<BR ALIGN="LEFT"/>+ byteLanes(address, size)</TD></TR></TABLE>>];
+port [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>SinglePortController</B></TD></TR><TR><TD ALIGN="LEFT">operation : READ / WRITE / NONE<BR ALIGN="LEFT"/>index : Integer</TD></TR><TR><TD ALIGN="LEFT">+ read()<BR ALIGN="LEFT"/>+ writeMasked()<BR ALIGN="LEFT"/>+ resetControl()</TD></TR></TABLE>>];
+array [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>StaticRAM</B></TD></TR><TR><TD ALIGN="LEFT">words : Word[DEPTH]<BR ALIGN="LEFT"/>initial contents : unspecified</TD></TR><TR><TD ALIGN="LEFT">+ readWord(index)<BR ALIGN="LEFT"/>+ writeBytes(index, data, mask)</TD></TR></TABLE>>];
+req [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>MemoryRequest</B></TD></TR><TR><TD ALIGN="LEFT">address : Address<BR ALIGN="LEFT"/>write : Boolean<BR ALIGN="LEFT"/>data : Word<BR ALIGN="LEFT"/>mask : BitVector[BYTE_LANES]</TD></TR><TR><TD ALIGN="LEFT">+ validate()</TD></TR></TABLE>>];
+rsp [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>ResponseLatch</B></TD></TR><TR><TD ALIGN="LEFT">data : Word<BR ALIGN="LEFT"/>valid : Boolean; status : BusStatus</TD></TR><TR><TD ALIGN="LEFT">+ holdUntilAccepted()</TD></TR></TABLE>>];
+specific -> adapter [label="generalization",arrowhead=empty];
+device -> adapter [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+device -> decoder [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+device -> port [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+device -> array [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+device -> rsp [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+adapter -> req [label="uses",style=dashed];
+decoder -> req [label="validates",style=dashed];
+port -> array [label="one physical port"];
+port -> rsp [label="result"];
+map [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#AABBCD"><TR><TD COLSPAN="2" BGCOLOR="#DCE8F3"><B>Memory window (example; no control registers)</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Field</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Value</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">BASE_ADDR</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x40000000</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">LAST_ADDR</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x400003FF</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">DEPTH</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">256</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">DATA_WIDTH</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">32</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">BYTE_LANES</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">4</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">INDEX</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">(byte_address - BASE_ADDR) / 4 (floor)</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">Reset</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">contents unchanged / initially unspecified</TD></TR></TABLE>>];
+device -> map [label="",style=invis];
+n [label="AMBA AXI4 | 256 x 32 bits = 1024 bytes | registered read; synchronous byte write\nWindow: 0x40000000..0x400003FF (byte addresses). Little-endian. Reset clears\ncontrol, not memory contents.\nSingle-beat aligned 32-bit subset: AxLEN=0, AxSIZE=2, AxLOCK=0, WLAST=1. Bursts,\nexclusives and narrow AxSIZE are outside the supported contract. Byte writes via\nWSTRB; zero strobe is a successful no-op. One global transaction slot; hold B/R\nstable under backpressure.\nInvalid single-beat address: DECERR for window miss, SLVERR for misalignment. Hold\nresponse until READY.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+map -> n [label="",style=invis];
+
 }

@@ -1,21 +1,3 @@
------------------------------------------------------------------------------------
---                                            __ _      _     _                  --
---                                           / _(_)    | |   | |                 --
---                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 --
---               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 --
---              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 --
---               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 --
---                  | |                                                          --
---                  |_|                                                          --
---                                                                               --
---                                                                               --
---              Peripheral-NTM for MPSoC                                         --
---              Neural Turing Machine for MPSoC                                  --
---                                                                               --
------------------------------------------------------------------------------------
-
------------------------------------------------------------------------------------
---                                                                               --
 -- Copyright (c) 2020-2024 by the author(s)                                      --
 --                                                                               --
 -- Permission is hereby granted, free of charge, to any person obtaining a copy  --
@@ -40,51 +22,189 @@
 -- Author(s):                                                                    --
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>                           --
 --                                                                               --
------------------------------------------------------------------------------------
 
-with Ada.Text_IO;
-use Ada.Text_IO;
+with Interfaces; use Interfaces;
 
-package body peripheral_design is
+package body Peripheral_Design is
+   subtype Wide is Unsigned_64;
 
-  procedure peripheral_scalar_adder (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  ) is
-  begin
-    data_out := data_a_in + data_b_in;
-  end peripheral_scalar_adder;
+   --  Translate a byte address to its aligned register or RAM word offset.
+   function Decode (Device : Model; Address : Word) return Word is
+      Offset : Word;
+   begin
+      if Address < Device.Config.Base_Address or else
+        Wide (Address - Device.Config.Base_Address) >= Device.Window
+      then
+         raise Decode_Error;
+      end if;
+      Offset := (Address - Device.Config.Base_Address) and not 3;
 
-  procedure peripheral_scalar_substractor (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  ) is
-  begin
-    data_out := data_a_in - data_b_in;
-  end peripheral_scalar_substractor;
+      return Offset;
+   end Decode;
 
-  procedure peripheral_scalar_multiplier (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  ) is
-  begin
-    data_out := data_a_in * data_b_in;
-  end peripheral_scalar_multiplier;
+   function Byte_Mask (Lanes : Word) return Word is
+      Mask : Word := 0;
+   begin
+      if Lanes > 15 then
+         raise Access_Error;
+      end if;
+      for Lane in 0 .. 3 loop
+         if (Lanes and Shift_Left (1, Lane)) /= 0 then
+            Mask := Mask or Shift_Left (255, 8 * Lane);
+         end if;
+      end loop;
+      return Mask;
+   end Byte_Mask;
 
-  procedure peripheral_scalar_divider (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  ) is
-  begin
-    data_out := data_a_in / data_b_in;
-  end peripheral_scalar_divider;
+   function Merge (Old_Value, Data, Mask : Word) return Word is
+     ((Old_Value and not Mask) or (Data and Mask));
 
-end peripheral_design;
+   procedure Reset_Core (Device : in out Model) is
+   begin
+      null;  --  Reset the bus interface without disturbing RAM.
+   end Reset_Core;
+
+   procedure Initialize (Device : in out Model; Config : Configuration := (others => <>))
+   is
+      Window : constant Wide := 4 * Wide (Config.Depth_Words);
+   begin
+      if Config.Base_Address mod 4 /= 0 or Wide (Config.Base_Address) + Window > 32768 then
+         raise Constraint_Error with "invalid peripheral address window";
+      end if;
+
+      Device := (Config => Config, Window => Window, others => <>);
+      Device.Port := (others => <>);
+      Reset_Core (Device);
+   end Initialize;
+
+   function Read_Register
+     (Device : in out Model; Offset, Lanes : Word; Commit : Boolean) return Word
+   is
+      pragma Unreferenced (Lanes);
+      pragma Unreferenced (Commit);
+
+   begin
+      --  The first access to an unwritten word returns its power-on value.
+      if Device.Core.Memory.Contains (Offset) then
+         return Device.Core.Memory.Element (Offset);
+      end if;
+      return 0;
+   end Read_Register;
+
+   procedure Write_Register (Device : in out Model; Offset, Data, Mask : Word) is
+
+   begin
+      Device.Core.Memory.Include (Offset,
+        Merge (Read_Register (Device, Offset, 15, False), Data, Mask));
+   end Write_Register;
+
+   function Access_Read
+     (Device : in out Model; Address, Lanes : Word; Commit : Boolean := True) return Word
+   is
+      Offset : constant Word := Decode (Device, Address);
+   begin
+      if Lanes = 0 then
+         return 0;
+      end if;
+      return Read_Register (Device, Offset, Lanes, Commit) and Byte_Mask (Lanes);
+   end Access_Read;
+
+   procedure Access_Write
+     (Device : in out Model; Port_State : in out Peripheral_Design.Port_State;
+      Address, Data, Lanes : Word)
+   is
+      pragma Unreferenced (Port_State);
+      Offset : constant Word := Decode (Device, Address);
+      Mask : constant Word := Byte_Mask (Lanes);
+   begin
+      if Mask /= 0 then
+         Write_Register (Device, Offset, Data, Mask);
+      end if;
+   end Access_Write;
+
+   procedure Tick_Bus
+     (Device : in out Model; Port_State : in out Peripheral_Design.Port_State;
+      Signals : Bus_Input; Reply : out Bus_Output)
+   is
+      Address : Word;
+      Value : Word;
+   begin
+      Reply := (others => <>);
+      --  PER_ADDR addresses halfwords. Save the upper half on a lower-half
+      --  read so both halves observe the same word even if it changes.
+      if Signals.Per_En then
+         begin
+            if Signals.Per_Addr > 16#3FFF# then
+               raise Decode_Error;
+            end if;
+            Address := Shift_Left (Signals.Per_Addr, 1);
+            if Signals.Per_We > 3 or Signals.Per_Din > 16#FFFF# then
+               raise Access_Error;
+            end if;
+            if Signals.Per_We /= 0 then
+               Port_State.Snapshot_Valid := False;
+               if (Address and 2) = 0 then
+                  Access_Write (Device, Port_State, Address, Signals.Per_Din, Signals.Per_We);
+               else
+                  Access_Write (Device, Port_State, Address,
+                                Shift_Left (Signals.Per_Din, 16),
+                                Shift_Left (Signals.Per_We, 2));
+               end if;
+            elsif (Address and 2) = 0 then
+               Value := Access_Read (Device, Address, 15);
+               Reply.Per_Dout := Value and 16#FFFF#;
+               Port_State.Snapshot_Valid := True;
+               Port_State.Snapshot_Address := Address;
+               Port_State.Snapshot_High := Shift_Right (Value, 16);
+            else
+               if Port_State.Snapshot_Valid and
+                 Port_State.Snapshot_Address = Address - 2
+               then
+                  Reply.Per_Dout := Port_State.Snapshot_High;
+               else
+                  Reply.Per_Dout :=
+                    Shift_Right (Access_Read (Device, Address, 15, Commit => False), 16);
+               end if;
+               Port_State.Snapshot_Valid := False;
+            end if;
+         exception
+            when Decode_Error =>
+               null;  --  A different peripheral may own this address.
+            when Access_Error =>
+               Reply.Access_Fault := True;
+         end;
+      end if;
+   end Tick_Bus;
+
+   procedure Tick
+     (Device : in out Model;
+      Signals : Bus_Input;
+      Reply : out Bus_Output)
+   is
+      Port_Copy : Port_State := Device.Port;
+   begin
+      if Signals.Puc_Rst then
+         Device.Port := (others => <>);
+         Reset_Core (Device);
+         Reply := (others => <>);
+
+         return;
+      end if;
+
+      Tick_Bus (Device, Port_Copy, Signals, Reply);
+      Device.Port := Port_Copy;
+
+   end Tick;
+
+   function Peek (Device : Model; Address : Word) return Word is
+      Offset : constant Word := Decode (Device, Address);
+   begin
+      if Address mod 4 /= 0 then
+         raise Access_Error;
+      end if;
+      if Device.Core.Memory.Contains (Offset) then
+         return Device.Core.Memory.Element (Offset);
+      end if;
+      return 0;
+   end Peek;
+end Peripheral_Design;

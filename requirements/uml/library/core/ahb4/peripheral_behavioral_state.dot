@@ -1,45 +1,34 @@
-digraph behavioral_state_ahb4 {
-  node [shape = circle, style=filled, fillcolor=lightblue];
-  
-  // Estados
-  IDLE [label="IDLE"];
-  ADDRESS_PHASE [label="ADDRESS\nPHASE"];
-  DATA_PHASE [label="DATA\nPHASE"];
-  RESPONSE [label="RESPONSE"];
-  ERROR [label="ERROR"];
+digraph "AHB4_SPRAM_State machine diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="AHB4 SPRAM | State machine diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+subgraph cluster_bus { label="Bus protocol controller | AMBA AHB-Lite"; color="#AABBCD"; style=rounded;
+bus_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+bus_init -> bus_IDLE [label=""];
+bus_IDLE [label="IDLE",style="rounded,filled"];
+bus_DATA [label="DATA",style="rounded,filled"];
+bus_RESPONSE [label="RESPONSE",style="rounded,filled"];
+bus_ERR1 [label="ERR1",style="rounded,filled"];
+bus_ERR2 [label="ERR2",style="rounded,filled"];
+bus_IDLE -> bus_DATA [label="HSEL & NONSEQ & HREADY / latch address"];
+bus_DATA -> bus_RESPONSE [label="valid / issue once; sample HWDATA if write"];
+bus_DATA -> bus_ERR1 [label="invalid / no memory access"];
+bus_RESPONSE -> bus_IDLE [label="HREADY=1; no next request"];
+bus_RESPONSE -> bus_DATA [label="HREADY=1; next selected address"];
+bus_ERR1 -> bus_ERR2 [label="HRESP=1; HREADYOUT=0"];
+bus_ERR2 -> bus_IDLE [label="HRESP=1; HREADYOUT=1; no next request"];
+bus_ERR2 -> bus_DATA [label="terminal error and next valid address"];
+}
+subgraph cluster_mem { label="Single-port request lifecycle"; color="#AABBCD"; style=rounded;
+mem_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+mem_init -> mem_FREE [label=""];
+mem_FREE [label="FREE",style="rounded,filled"];
+mem_ISSUED [label="ISSUED",style="rounded,filled"];
+mem_FREE -> mem_ISSUED [label="valid captured request / read or masked write at edge"];
+mem_ISSUED -> mem_FREE [label="response retired / release slot"];
+mem_FREE -> mem_FREE [label="invalid or no request / no memory operation"];
+}
+n [label="AMBA AHB-Lite | 256 x 32 bits = 1024 bytes | registered read; synchronous byte write\nWindow: 0x40000000..0x400003FF (byte addresses). Little-endian. Reset clears\ncontrol, not memory contents.\nNONSEQ/SINGLE only; byte, halfword and word sizes (HSIZE 0..2), naturally aligned.\nNo locked or burst transactions. Derive write byte enables from HSIZE and address.\nDuring completion latch next valid address if HREADY=1. HPROT is not used for access\npolicy.\nHRESP=ERROR for two cycles: HREADYOUT=0 then 1.\nReset cancels pending protocol state; no rollback of committed memory writes.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+bus_IDLE -> n [label="",style=invis];
 
-  // Transiciones
-  IDLE -> ADDRESS_PHASE [label="Address\nPhase\nRequest"];
-  ADDRESS_PHASE -> DATA_PHASE [label="Address\nAcknowledge"];
-  ADDRESS_PHASE -> ERROR [label="Address\nError"];
-  DATA_PHASE -> RESPONSE [label="Data\nAcknowledge"];
-  DATA_PHASE -> ERROR [label="Data\nError"];
-  RESPONSE -> IDLE [label="Reset"];
-  ERROR -> IDLE [label="Reset"];
-  
-  // Subestados de la fase de dirección
-  subgraph cluster_address_phase {
-    label = " ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_ADDRESS [label="WAIT"];
-    ADDRESS_REQUEST [label="ADDRESS\nREQUEST"];
-    WAIT_ADDRESS -> ADDRESS_REQUEST [label="Start"];
-    ADDRESS_REQUEST -> ADDRESS_PHASE [label="Address\nRequest"];
-    ADDRESS_PHASE -> WAIT_ADDRESS [label="Reset"];
-  }
-
-  // Subestados de la fase de datos
-  subgraph cluster_data_phase {
-    label = " DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_DATA [label="WAIT"];
-    DATA_REQUEST [label="DATA\nREQUEST"];
-    WAIT_DATA -> DATA_REQUEST [label="Start"];
-    DATA_REQUEST -> DATA_PHASE [label="Data\nRequest"];
-    DATA_PHASE -> WAIT_DATA [label="Reset"];
-  }
 }

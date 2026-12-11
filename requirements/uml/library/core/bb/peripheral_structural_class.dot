@@ -1,24 +1,28 @@
-digraph structural_class_bb {
-  // bb bus node
-  bb_bus [label="{bb bus|+ ClockFrequency : int|+ DataWidth : int|+ SupportsBurst : bool|+ SupportsMultiMaster : bool|+ SupportsProtocols : bool}" shape=record];
-  
-  // bb Master node
-  bbMaster [label="{bbMaster|+ ID : int|+ Priority : int}" shape=record];
-  
-  // bb Slave node
-  bbSlave [label="{bbSlave|+ ID : int}" shape=record];
-  
-  // bb bus to bb Master relationship
-  bb_bus -> bbMaster [label="Controls"];
-  
-  // bb bus to bb Slave relationship
-  bb_bus -> bbSlave [label="Connected to"];
-  
-  // Additional attributes for bb Master
-  bbMaster -> bb_Arbitration [label="Uses"];
-  bb_Arbitration [label="{bb_Arbitration|+ ArbitrationType : string}" shape=record];
-  
-  // Additional attributes for bb Slave
-  bbSlave -> bb_Protocol [label="Uses"];
-  bb_Protocol [label="{bb_Protocol|+ ProtocolVersion : string}" shape=record];
+digraph "BB_SPRAM_Class diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="BB SPRAM | Class diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+device [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>SPRAMPeripheral</B></TD></TR><TR><TD ALIGN="LEFT">BASE_ADDR : Address = 0x0200<BR ALIGN="LEFT"/>DEPTH : Integer = 512<BR ALIGN="LEFT"/>DATA_WIDTH : Integer = 16</TD></TR><TR><TD ALIGN="LEFT">+ resetControl()<BR ALIGN="LEFT"/>+ evaluate()<BR ALIGN="LEFT"/>+ tick()</TD></TR></TABLE>>];
+adapter [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>BusAdapter</B></TD></TR><TR><TD ALIGN="LEFT">protocol : String<BR ALIGN="LEFT"/>dataWidth : Integer</TD></TR><TR><TD ALIGN="LEFT">+ decodeRequest()<BR ALIGN="LEFT"/>+ encodeResponse()</TD></TR></TABLE>>];
+specific [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>BBAdapter</B></TD></TR><TR><TD ALIGN="LEFT">openMSP430 BackBone<BR ALIGN="LEFT"/>clock : MCLK</TD></TR><TR><TD ALIGN="LEFT">+ sampleBus()<BR ALIGN="LEFT"/>+ driveBus()</TD></TR></TABLE>>];
+decoder [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>AddressDecoder</B></TD></TR><TR><TD ALIGN="LEFT">base : Address<BR ALIGN="LEFT"/>limit : Address (exclusive)</TD></TR><TR><TD ALIGN="LEFT">+ contains(address, size)<BR ALIGN="LEFT"/>+ index(address)<BR ALIGN="LEFT"/>+ byteLanes(address, size)</TD></TR></TABLE>>];
+port [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>SinglePortController</B></TD></TR><TR><TD ALIGN="LEFT">operation : READ / WRITE / NONE<BR ALIGN="LEFT"/>index : Integer</TD></TR><TR><TD ALIGN="LEFT">+ read()<BR ALIGN="LEFT"/>+ writeMasked()<BR ALIGN="LEFT"/>+ resetControl()</TD></TR></TABLE>>];
+array [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>StaticRAM</B></TD></TR><TR><TD ALIGN="LEFT">words : Word[DEPTH]<BR ALIGN="LEFT"/>initial contents : unspecified</TD></TR><TR><TD ALIGN="LEFT">+ readWord(index)<BR ALIGN="LEFT"/>+ writeBytes(index, data, mask)</TD></TR></TABLE>>];
+req [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>MemoryRequest</B></TD></TR><TR><TD ALIGN="LEFT">address : Address<BR ALIGN="LEFT"/>write : Boolean<BR ALIGN="LEFT"/>data : Word<BR ALIGN="LEFT"/>mask : BitVector[BYTE_LANES]</TD></TR><TR><TD ALIGN="LEFT">+ validate()</TD></TR></TABLE>>];
+rsp [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#AABBCD"><TR><TD BGCOLOR="#DCE8F3"><B>ReadGate</B></TD></TR><TR><TD ALIGN="LEFT">data : Word<BR ALIGN="LEFT"/>selected : Boolean</TD></TR><TR><TD ALIGN="LEFT">+ gate()</TD></TR></TABLE>>];
+specific -> adapter [label="generalization",arrowhead=empty];
+device -> adapter [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+device -> decoder [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+device -> port [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+device -> array [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+device -> rsp [label="1",dir=both,arrowtail=diamond,arrowhead=none];
+adapter -> req [label="uses",style=dashed];
+decoder -> req [label="validates",style=dashed];
+port -> array [label="one physical port"];
+port -> rsp [label="result"];
+map [shape=plain,label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#AABBCD"><TR><TD COLSPAN="2" BGCOLOR="#DCE8F3"><B>Memory window (example; no control registers)</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Field</B></TD><TD ALIGN="LEFT" BGCOLOR="#DCE8F3"><B>Value</B></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">BASE_ADDR</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x0200</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">LAST_ADDR</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">0x05FF</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">DEPTH</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">512</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">DATA_WIDTH</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">16</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">BYTE_LANES</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">2</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">INDEX</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">(byte_address - BASE_ADDR) / 2 (floor)</TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#F0F5FA">Reset</TD><TD ALIGN="LEFT" BGCOLOR="#FFFFFF">contents unchanged / initially unspecified</TD></TR></TABLE>>];
+device -> map [label="",style=invis];
+n [label="openMSP430 BackBone | 512 x 16 bits = 1024 bytes | asynchronous read; synchronous\nbyte write\nWindow: 0x0200..0x05FF (byte addresses). Little-endian. Reset clears control, not\nmemory contents.\nNative 16-bit words with two byte write enables. Asynchronous read and synchronous\nwrite; no wait states or response handshake. No 32-bit atomic access across two\nwords. Window must be inside configured PER_SIZE (at least 0x0600 bytes for this\nexample).\nUnselected, reset or window miss: PER_DOUT=0; no write. No in-band error.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+map -> n [label="",style=invis];
+
 }

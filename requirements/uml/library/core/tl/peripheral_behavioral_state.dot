@@ -1,47 +1,29 @@
-digraph behavioral_state_tl {
-  node [shape = circle, style=filled, fillcolor=lightblue];
-  
-  // Estados
-  IDLE [label="IDLE"];
-  REQUEST [label="REQUEST"];
-  ADDRESS_PHASE [label="ADDRESS\nPHASE"];
-  DATA_PHASE [label="DATA\nPHASE"];
-  RESPONSE [label="RESPONSE"];
-  ERROR [label="ERROR"];
+digraph "TL_SPRAM_State machine diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="TL SPRAM | State machine diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+subgraph cluster_bus { label="Bus protocol controller | TileLink TL-UL"; color="#AABBCD"; style=rounded;
+bus_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+bus_init -> bus_IDLE [label=""];
+bus_IDLE [label="IDLE",style="rounded,filled"];
+bus_ISSUE [label="ISSUE",style="rounded,filled"];
+bus_HOLD_D [label="HOLD_D",style="rounded,filled"];
+bus_IDLE -> bus_ISSUE [label="A_VALID & A_READY / capture"];
+bus_ISSUE -> bus_HOLD_D [label="valid / issue once"];
+bus_ISSUE -> bus_HOLD_D [label="invalid / denied, no access"];
+bus_HOLD_D -> bus_HOLD_D [label="!D_READY; stable D"];
+bus_HOLD_D -> bus_IDLE [label="D_VALID & D_READY"];
+}
+subgraph cluster_mem { label="Single-port request lifecycle"; color="#AABBCD"; style=rounded;
+mem_init [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+mem_init -> mem_FREE [label=""];
+mem_FREE [label="FREE",style="rounded,filled"];
+mem_ISSUED [label="ISSUED",style="rounded,filled"];
+mem_FREE -> mem_ISSUED [label="valid captured request / read or masked write at edge"];
+mem_ISSUED -> mem_FREE [label="response retired / release slot"];
+mem_FREE -> mem_FREE [label="invalid or no request / no memory operation"];
+}
+n [label="TileLink TL-UL | 256 x 32 bits = 1024 bytes | registered read; synchronous byte\nwrite\nWindow: 0x40000000..0x400003FF (byte addresses). Little-endian. Reset clears\ncontrol, not memory contents.\nTL-UL single-beat Get/PutFullData/PutPartialData. Sizes 0..2 naturally aligned; Get\nand PutFullData mask equals addressed lanes; PutPartialData mask subset (zero\nno-op). Reject corrupt write data without commit; A_PARAM=0. No atomic, coherent or\nmultibeat operations. Unsupported opcodes outside contract.\nDenied Get: AccessAckData, D_DENIED=1 and D_CORRUPT=1. Denied Put: AccessAck,\nD_DENIED=1, D_CORRUPT=0.\nReset cancels pending protocol state; no rollback of committed memory writes.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+bus_IDLE -> n [label="",style=invis];
 
-  // Transiciones
-  IDLE -> REQUEST [label="Request\nFrom CPU"];
-  REQUEST -> ADDRESS_PHASE [label="Address\nPhase"];
-  ADDRESS_PHASE -> DATA_PHASE [label="Address\nAcknowledge"];
-  ADDRESS_PHASE -> ERROR [label="Address\nError"];
-  DATA_PHASE -> RESPONSE [label="Data\nAcknowledge"];
-  DATA_PHASE -> ERROR [label="Data\nError"];
-  RESPONSE -> IDLE [label="Reset"];
-  ERROR -> IDLE [label="Reset"];
-  
-  // Subestados de la fase de dirección
-  subgraph cluster_address_phase {
-    label = " ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_ADDRESS [label="WAIT"];
-    ADDRESS_REQUEST [label="ADDRESS\nREQUEST"];
-    WAIT_ADDRESS -> ADDRESS_REQUEST [label="Start"];
-    ADDRESS_REQUEST -> ADDRESS_PHASE [label="Address\nRequest"];
-    ADDRESS_PHASE -> WAIT_ADDRESS [label="Reset"];
-  }
-
-  // Subestados de la fase de datos
-  subgraph cluster_data_phase {
-    label = " DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_DATA [label="WAIT"];
-    DATA_REQUEST [label="DATA\nREQUEST"];
-    WAIT_DATA -> DATA_REQUEST [label="Start"];
-    DATA_REQUEST -> DATA_PHASE [label="Data\nRequest"];
-    DATA_PHASE -> WAIT_DATA [label="Reset"];
-  }
 }

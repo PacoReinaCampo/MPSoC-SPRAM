@@ -1,21 +1,3 @@
------------------------------------------------------------------------------------
---                                            __ _      _     _                  --
---                                           / _(_)    | |   | |                 --
---                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 --
---               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 --
---              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 --
---               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 --
---                  | |                                                          --
---                  |_|                                                          --
---                                                                               --
---                                                                               --
---              Peripheral-NTM for MPSoC                                         --
---              Neural Turing Machine for MPSoC                                  --
---                                                                               --
------------------------------------------------------------------------------------
-
------------------------------------------------------------------------------------
---                                                                               --
 -- Copyright (c) 2020-2024 by the author(s)                                      --
 --                                                                               --
 -- Permission is hereby granted, free of charge, to any person obtaining a copy  --
@@ -40,39 +22,68 @@
 -- Author(s):                                                                    --
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>                           --
 --                                                                               --
------------------------------------------------------------------------------------
 
-with Ada.Text_IO;
-use Ada.Text_IO;
+with Interfaces;
+with Ada.Containers.Ordered_Maps;
 
-package peripheral_design is
+package Peripheral_Design is
+   subtype Word is Interfaces.Unsigned_32;
+   use type Word;
 
-  procedure peripheral_scalar_adder (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   Decode_Error : exception;
+   Access_Error : exception;
 
-  procedure peripheral_scalar_substractor (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   type Configuration is record
+      Base_Address : Word := 0;
+      Wait_States : Natural := 0;
+      Depth_Words : Positive := 256;
+   end record;
 
-  procedure peripheral_scalar_multiplier (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   type Bus_Input is record
+      Hsel, Hwrite, Hmastlock : Boolean := False;
+      Hready, Hresetn : Boolean := True;
+      Haddr, Hwdata : Word := 0;
+      Htrans, Hburst, Hprot : Natural := 0;
+      Hsize : Natural := 2;
+   end record;
 
-  procedure peripheral_scalar_divider (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   type Bus_Output is record
+      Hreadyout : Boolean := True;
+      Hresp : Boolean := False;
+      Hrdata : Word := 0;
+   end record;
 
-end peripheral_design;
+   type Model is private;
+
+   --  Configure a fresh device and validate the address window.
+   procedure Initialize (Device : in out Model; Config : Configuration := (others => <>));
+
+   --  Return sampled bus and peripheral outputs, then advance one clock edge.
+   procedure Tick
+     (Device : in out Model;
+      Signals : Bus_Input;
+      Reply : out Bus_Output);
+
+   --  Observe RAM directly, without clocking the bus or changing its state.
+   function Peek (Device : Model; Address : Word) return Word;
+
+private
+   package Memory_Maps is new Ada.Containers.Ordered_Maps (Word, Word);
+
+   type Port_State is record
+      Saved : Bus_Input;
+      Pending, Error_Phase : Boolean := False;
+      Delay_Left : Natural := 0;
+   end record;
+
+   type Core_State is record
+      Memory : Memory_Maps.Map;
+   end record;
+
+   type Model is record
+      Config : Configuration;
+      Window : Interfaces.Unsigned_64 := 0;
+      Port : Port_State;
+      Core : Core_State;
+   end record;
+end Peripheral_Design;

@@ -1,21 +1,3 @@
------------------------------------------------------------------------------------
---                                            __ _      _     _                  --
---                                           / _(_)    | |   | |                 --
---                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 --
---               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 --
---              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 --
---               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 --
---                  | |                                                          --
---                  |_|                                                          --
---                                                                               --
---                                                                               --
---              Peripheral-NTM for MPSoC                                         --
---              Neural Turing Machine for MPSoC                                  --
---                                                                               --
------------------------------------------------------------------------------------
-
------------------------------------------------------------------------------------
---                                                                               --
 -- Copyright (c) 2020-2024 by the author(s)                                      --
 --                                                                               --
 -- Permission is hereby granted, free of charge, to any person obtaining a copy  --
@@ -40,39 +22,78 @@
 -- Author(s):                                                                    --
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>                           --
 --                                                                               --
------------------------------------------------------------------------------------
 
-with Ada.Text_IO;
-use Ada.Text_IO;
+with Interfaces;
+with Ada.Containers.Ordered_Maps;
 
-package peripheral_design is
+package Peripheral_Design is
+   subtype Word is Interfaces.Unsigned_32;
+   use type Word;
 
-  procedure peripheral_scalar_adder (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   Decode_Error : exception;
+   Access_Error : exception;
 
-  procedure peripheral_scalar_substractor (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   type Configuration is record
+      Base_Address : Word := 0;
+      Id_Width : Positive range 1 .. 16 := 4;
+      Depth_Words : Positive := 256;
+   end record;
 
-  procedure peripheral_scalar_multiplier (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   type Bus_Input is record
+      Aresetn : Boolean := True;
+      Awvalid, Awlock, Wvalid, Bready, Arvalid, Arlock, Rready : Boolean := False;
+      Wlast : Boolean := True;
+      Awaddr, Araddr, Wdata : Word := 0;
+      Wstrb : Word := 15;
+      Awlen, Arlen, Awid, Arid : Natural := 0;
+      Awsize, Arsize : Natural := 2;
+      Awburst, Arburst : Natural := 1;
+   end record;
 
-  procedure peripheral_scalar_divider (
-    data_a_in : in float;
-    data_b_in : in float;
-    
-    data_out : out float
-  );
+   type Bus_Output is record
+      Awready, Wready, Arready, Bvalid, Rvalid, Rlast : Boolean := False;
+      Bid, Rid, Bresp, Rresp : Natural := 0;
+      Rdata : Word := 0;
+   end record;
 
-end peripheral_design;
+   type Model is private;
+
+   --  Configure a fresh device and validate the address window.
+   procedure Initialize (Device : in out Model; Config : Configuration := (others => <>));
+
+   --  Return sampled bus and peripheral outputs, then advance one clock edge.
+   procedure Tick
+     (Device : in out Model;
+      Signals : Bus_Input;
+      Reply : out Bus_Output);
+
+   --  Observe RAM directly, without clocking the bus or changing its state.
+   function Peek (Device : Model; Address : Word) return Word;
+
+private
+   package Memory_Maps is new Ada.Containers.Ordered_Maps (Word, Word);
+   type Burst_State is record
+      Active, Valid : Boolean := False;
+      Start : Word := 0;
+      Count : Positive := 1;
+      Index, Size, Kind, Id, Response : Natural := 0;
+   end record;
+
+   type Port_State is record
+      AW, AR : Burst_State;
+      W_Full, Wlast : Boolean := False;
+      Wdata, Wstrb : Word := 0;
+      Response : Bus_Output;
+   end record;
+
+   type Core_State is record
+      Memory : Memory_Maps.Map;
+   end record;
+
+   type Model is record
+      Config : Configuration;
+      Window : Interfaces.Unsigned_64 := 0;
+      Port : Port_State;
+      Core : Core_State;
+   end record;
+end Peripheral_Design;
