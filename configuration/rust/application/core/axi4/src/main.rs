@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -42,54 +24,52 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-extern crate core_library_axi4;
-extern crate rand;
-
 use core_library_axi4::code::peripheral_design::*;
-use rand::random;
 
 fn main() {
-    let data_a_input: f64 = random();
-    let data_b_input: f64 = random();
+    let mut invalid = Config::default();
+    invalid.base_addr |= 1;
+    assert!(Model::new(invalid).is_err());
 
-    let data_addition_output: f64 = data_a_input + data_b_input;
-    let data_subtraction_output: f64 = data_a_input - data_b_input;
-    let data_multiplication_output: f64 = data_a_input * data_b_input;
-    let data_division_output: f64 = data_a_input / data_b_input;
+    let config = Config::default();
+    let mut model = Model::new(config).expect("valid configuration");
 
-    let addition = ScalarArithmetic {
-        data_a_in: data_a_input,
-        data_b_in: data_b_input,
+    let mut idle = Input::default();
+    let mut value: u32;
+    assert_eq!(model.cycle(), 0);
+    idle.reset = true;
+    model.tick(idle);
+    idle.reset = false;
+    assert_eq!(model.cycle(), 1);
+    // Verify little-endian byte enables, alignment and reset retention.
+    value = 0xaabbccdd;
+    assert_eq!(model.write(4, 4, value), STATUS_OK);
+    value = 0x12;
+    assert_eq!(model.write(5, 1, value), STATUS_OK);
+    assert_eq!(read_into(&mut model, 4, 4, &mut value), STATUS_OK);
+    assert_eq!(value, 0xaabb12dd);
+    assert_eq!(read_into(&mut model, 6, 2, &mut value), STATUS_OK);
+    assert_eq!(value, 0xaabb);
+    assert_eq!(read_into(&mut model, 5, 2, &mut value), STATUS_ACCESS_ERROR);
+    assert!(read_into(&mut model, (config.depth_words * 4) as u32, 4, &mut value) != STATUS_OK);
+    idle.reset = true;
+    model.tick(idle);
+    idle.reset = false;
+    assert_eq!(peek_into(&mut model, config.base_addr + 4, &mut value), STATUS_OK);
+    assert_eq!(value, 0xaabb12dd);
+    println!("SPRAM / AXI4 passed");
+}
 
-        data_out: data_addition_output
-    };
+fn read_into(model: &mut Model, offset: u32, bytes: u32, value: &mut u32) -> Status {
+    let (data, status) = model.read(offset, bytes);
+    if status == STATUS_OK {
+        *value = data;
+    }
+    status
+}
 
-    assert_eq!(addition.peripheral_scalar_adder(), addition.data_out);
-
-    let subtraction = ScalarArithmetic {
-        data_a_in: data_a_input,
-        data_b_in: data_b_input,
-
-        data_out: data_subtraction_output
-    };
-
-    assert_eq!(subtraction.peripheral_scalar_subtractor(), subtraction.data_out);
-
-    let multiplication = ScalarArithmetic {
-        data_a_in: data_a_input,
-        data_b_in: data_b_input,
-
-        data_out: data_multiplication_output
-    };
-
-    assert_eq!(multiplication.peripheral_scalar_multiplier(), multiplication.data_out);
-
-    let division = ScalarArithmetic {
-        data_a_in: data_a_input,
-        data_b_in: data_b_input,
-
-        data_out: data_division_output
-    };
-
-    assert_eq!(division.peripheral_scalar_divider(), division.data_out);
+fn peek_into(model: &mut Model, address: u32, value: &mut u32) -> Status {
+    let (data, status) = model.peek(address);
+    *value = data;
+    status
 }
