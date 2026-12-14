@@ -42,15 +42,10 @@
 ##                                                                               ##
 ###################################################################################
 
++incdir+../../../../../../../validation/tasks/library/peripheral/bb
+
 ../../../../../../../rtl/verilog/code/pkg/peripheral/bb/peripheral_bb_pkg.sv
 
-../../../../../../../validation/tasks/library/peripheral/bb/bus/peripheral_bfm_master_bb.sv
-../../../../../../../validation/tasks/library/peripheral/bb/bus/peripheral_bfm_memory_bb.sv
-../../../../../../../validation/tasks/library/peripheral/bb/bus/peripheral_bfm_slave_bb.sv
-../../../../../../../validation/tasks/library/peripheral/bb/bus/peripheral_bfm_transactor_bb.sv
-../../../../../../../validation/tasks/library/peripheral/bb/main/peripheral_tap_generator.sv
-../../../../../../../validation/tasks/library/peripheral/bb/main/peripheral_utils_testbench.sv
-../../../../../../../validation/tasks/library/peripheral/bb/main/peripheral_spram_testbench.sv
+../../../../../../../validation/tasks/application/peripheral/bb/peripheral_design.sv
 
-../../../../../../../rtl/verilog/code/peripheral/bb/peripheral_ram_generic_bb.sv
-../../../../../../../rtl/verilog/code/peripheral/bb/peripheral_spram_bb.sv
+../../../../../../../validation/tasks/library/peripheral/bb/peripheral_testbench.sv

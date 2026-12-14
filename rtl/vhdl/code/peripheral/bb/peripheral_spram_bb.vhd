@@ -49,41 +49,76 @@ entity peripheral_spram_bb is
   generic (
     AW       : integer := 6;            -- Address bus
     DW       : integer := 16;           -- Data bus
-    MEM_SIZE : integer := 256);         -- Memory size in bytes
+    MEM_SIZE : integer := 256           -- Memory size in bytes
+    );
   port (
     ram_clk : in std_logic;             -- RAM clock
 
     ram_addr : in  std_logic_vector(AW-1 downto 0);  -- RAM address
     ram_dout : out std_logic_vector(DW-1 downto 0);  -- RAM data output
     ram_din  : in  std_logic_vector(DW-1 downto 0);  -- RAM data input
-    ram_cen  : in  std_logic;           -- RAM chip enable (low active)
-    ram_wen  : in  std_logic_vector(1 downto 0));  -- RAM write enable (low active)    
+    ram_cen  : in  std_logic;                        -- RAM chip enable (low active)
+    ram_wen  : in  std_logic_vector(1 downto 0)      -- RAM write enable (low active)
+    );
 end peripheral_spram_bb;
 
 architecture rtl of peripheral_spram_bb is
 
-  signal mem          : std_logic_matrix((MEM_SIZE/2)-1 downto 0)(DW-1 downto 0);
-  signal ram_addr_reg : std_logic_vector(AW-1 downto 0);
-  signal mem_val      : std_logic_vector(DW-1 downto 0);
+  ------------------------------------------------------------------------------
+  -- Components
+  ------------------------------------------------------------------------------
+
+  component peripheral_spram_generic_bb
+    generic (
+      AW       : integer := 6;
+      DW       : integer := 16;
+      MEM_SIZE : integer := 256
+      );
+    port (
+      clk   : in  std_logic;
+      we    : in  std_logic_vector(1 downto 0);
+      din   : in  std_logic_vector(DW-1 downto 0);
+      waddr : in  std_logic_vector(AW-1 downto 0);
+      raddr : in  std_logic_vector(AW-1 downto 0);
+      dout  : out std_logic_vector(DW-1 downto 0)
+      );
+  end component;
+
+  ------------------------------------------------------------------------------
+  -- Variables
+  ------------------------------------------------------------------------------
+  signal ram_addr_reg : std_logic_vector(AW-1 downto 0) := (others => '0');
+  signal ram_en       : std_logic;
+  signal ram_we       : std_logic_vector(1 downto 0);
 
 begin
-  mem_val <= mem(to_integer(unsigned(ram_addr)));
+  ------------------------------------------------------------------------------
+  -- Module Body
+  ------------------------------------------------------------------------------
+  ram_en <= (not ram_cen) and to_stdlogic(to_integer(unsigned(ram_addr)) < (MEM_SIZE/2));
+  ram_we <= (ram_en and not ram_wen(1)) & (ram_en and not ram_wen(0));
 
   processing_0 : process (ram_clk)
   begin
     if (rising_edge(ram_clk)) then
-      if (ram_cen = '0' and to_integer(unsigned(ram_addr)) < (MEM_SIZE/2)) then
-        if (ram_wen = "00") then
-          mem(to_integer(unsigned(ram_addr))) <= ram_din;
-        elsif (ram_wen = "01") then
-          mem(to_integer(unsigned(ram_addr))) <= (ram_din(DW-1 downto DW/2) & mem_val(DW/2-1 downto 0));
-        elsif (ram_wen = "10") then
-          mem(to_integer(unsigned(ram_addr))) <= (mem_val(DW-1 downto DW/2) & ram_din(DW/2-1 downto 0));
-        end if;
+      if (ram_en = '1') then
         ram_addr_reg <= ram_addr;
       end if;
     end if;
   end process;
 
-  ram_dout <= mem(to_integer(unsigned(ram_addr_reg)));
+  spram_generic_bb : peripheral_spram_generic_bb
+    generic map (
+      AW       => AW,
+      DW       => DW,
+      MEM_SIZE => MEM_SIZE
+      )
+    port map (
+      clk   => ram_clk,
+      we    => ram_we,
+      din   => ram_din,
+      waddr => ram_addr,
+      raddr => ram_addr_reg,
+      dout  => ram_dout
+      );
 end rtl;

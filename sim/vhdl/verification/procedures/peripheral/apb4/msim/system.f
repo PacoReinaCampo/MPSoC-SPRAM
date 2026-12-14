@@ -42,11 +42,9 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
 ../../../../../../../rtl/vhdl/code/pkg/peripheral/apb4/peripheral_apb4_pkg.vhd
+../../../../../../../verification/procedures/application/peripheral/apb4/peripheral_design.vhd
 
-../../../../../../../rtl/vhdl/code/peripheral/apb4/peripheral_spram_apb4.vhd
-../../../../../../../rtl/vhdl/code/peripheral/apb4/peripheral_spram_1r1w.vhd
-../../../../../../../rtl/vhdl/code/peripheral/apb4/peripheral_spram_1r1w_generic.vhd
+../../../../../../../verification/procedures/library/peripheral/apb4/peripheral_model.vhd
 
-../../../../../../../verification/procedures/library/peripheral/apb4/peripheral_spram_testbench.vhd
+../../../../../../../verification/procedures/library/peripheral/apb4/peripheral_testbench.vhd

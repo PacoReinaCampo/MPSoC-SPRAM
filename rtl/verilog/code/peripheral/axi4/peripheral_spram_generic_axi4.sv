@@ -11,7 +11,7 @@
 //                                                                            //
 //              MPSoC-RISCV CPU                                               //
 //              Memory - Technology Independent (Inferrable) Memory Wrapper   //
-//              AMBA4 AHB-Lite Bus Interface                                  //
+//              AMBA4 AXI-Lite Bus Interface                                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2018-2019 by the author(s)
@@ -90,7 +90,7 @@ module peripheral_spram_generic_axi4 #(
   // read side
 
   // per Altera's recommendations. Prevents bypass logic
-  always @(posedge clk_i or posedge rst_ni) begin
+  always @(posedge clk_i or negedge rst_ni) begin
     if (~rst_ni) begin
       data_o <= '0;
     end else begin

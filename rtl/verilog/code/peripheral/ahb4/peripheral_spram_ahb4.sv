@@ -43,8 +43,8 @@ import peripheral_ahb4_pkg::*;
 module peripheral_spram_ahb4 #(
   parameter MEM_SIZE          = 0,          // Memory in Bytes
   parameter MEM_DEPTH         = 256,        // Memory depth
-  parameter PLEN              = 8,
-  parameter XLEN              = 32,
+  parameter PLEN              = 64,
+  parameter XLEN              = 64,
   parameter TECHNOLOGY        = "GENERIC",
   parameter REGISTERED_OUTPUT = "NO"
 ) (
@@ -72,7 +72,7 @@ module peripheral_spram_ahb4 #(
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
-  localparam BE_SIZE = (PLEN + 7) / 8;
+  localparam BE_SIZE = (XLEN + 7) / 8;
 
   localparam MEM_SIZE_DEPTH = 8 * MEM_SIZE / XLEN;
   localparam REAL_MEM_DEPTH = MEM_DEPTH > MEM_SIZE_DEPTH ? MEM_DEPTH : MEM_SIZE_DEPTH;
@@ -89,6 +89,10 @@ module peripheral_spram_ahb4 #(
   logic               contention;
   logic               ready;
 
+  logic               mem_contention;
+  logic               mem_contention_reg;
+  logic [XLEN   -1:0] mem_dout;
+  logic [XLEN   -1:0] din_dly;
   logic [XLEN   -1:0] dout;
 
   //////////////////////////////////////////////////////////////////////////////
@@ -128,7 +132,7 @@ module peripheral_spram_ahb4 #(
     endcase
 
     // generate masked address
-    haddr_masked = haddr & address_offset;
+    haddr_masked = haddr[6:0] & address_offset;
 
     // create byte-enable
     gen_be       = full_be[BE_SIZE-1:0] << haddr_masked;
@@ -174,24 +178,31 @@ module peripheral_spram_ahb4 #(
   // Use two-port memory, due to pipelined AHB bus;
   //   the actual write to memory is 1 cycle late, causing read/write overlap
   // This assumes there are input registers on the memory
-
-  peripheral_spram_1r1w #(
-    .ABITS     (MEM_ABITS),
-    .DBITS     (XLEN),
-    .TECHNOLOGY(TECHNOLOGY)
-  ) ram_1r1w (
+  peripheral_spram_generic_ahb4 #(
+    .ABITS(MEM_ABITS),
+    .DBITS(XLEN)
+  ) spram_generic_ahb4 (
     .rst_ni(HRESETn),
     .clk_i (HCLK),
 
     .waddr_i(waddr[MEM_ABITS_LSB+:MEM_ABITS]),
+    .din_i  (HWDATA),
     .we_i   (we),
     .be_i   (be),
-    .din_i  (HWDATA),
 
-    .re_i   (1'b0),
     .raddr_i(HADDR[MEM_ABITS_LSB+:MEM_ABITS]),
-    .dout_o (dout)
+    .dout_o (mem_dout)
   );
+
+  // Write-first bypass logic (integrated from 1r1w wrapper)
+  assign mem_contention = we && (HADDR[MEM_ABITS_LSB+:MEM_ABITS] == waddr[MEM_ABITS_LSB+:MEM_ABITS]) && (&be);
+
+  always @(posedge HCLK) begin
+    mem_contention_reg <= mem_contention;
+    din_dly            <= HWDATA;
+  end
+
+  assign dout = mem_contention_reg ? din_dly : mem_dout;
 
   // AHB bus response
   assign HRESP = HRESP_OKAY;  // always OK

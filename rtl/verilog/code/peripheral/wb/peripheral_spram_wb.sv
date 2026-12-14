@@ -104,6 +104,7 @@ module peripheral_spram_wb #(
         CTI_CONST_BURST:  wb_is_last = 1'b0;
         CTI_INC_BURST:    wb_is_last = 1'b0;
         CTI_END_OF_BURST: wb_is_last = 1'b1;
+        default:          wb_is_last = 1'b1;
       endcase
     end
   endfunction

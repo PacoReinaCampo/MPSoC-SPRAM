@@ -42,9 +42,10 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../rtl/verilog/code/pkg/peripheral/tl/peripheral_biu_pkg.sv
++incdir+../../../../../../../validation/tasks/library/bfm/tl
 
-../../../../../../../validation/tasks/library/bfm/tl/peripheral_bfm_tl.sv
-../../../../../../../validation/tasks/library/bfm/tl/peripheral_bfm_master_tl.sv
-../../../../../../../validation/tasks/library/bfm/tl/peripheral_bfm_testbench.sv
-../../../../../../../validation/tasks/library/bfm/tl/peripheral_timer_tl.sv
+../../../../../../../rtl/verilog/code/pkg/peripheral/tl/peripheral_tl_pkg.sv
+
+../../../../../../../validation/tasks/application/bfm/tl/peripheral_design.sv
+
+../../../../../../../validation/tasks/library/bfm/tl/peripheral_testbench.sv

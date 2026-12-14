@@ -28,8 +28,8 @@
 //       without specific prior written permission.
 //
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE
 // ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
 // LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY,
 // OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
@@ -58,26 +58,37 @@ module peripheral_spram_bb #(
   input  [   1:0] ram_wen    // RAM write enable (low active)
 );
 
-  // RAM
-  // ============
+  //////////////////////////////////////////////////////////////////////////////
+  // Variables
+  //////////////////////////////////////////////////////////////////////////////
 
-  reg  [DW-1:0] mem                     [0:(MEM_SIZE/2)-1];
   reg  [AW-1:0] ram_addr_reg;
+  wire          ram_en;
+  wire [   1:0] ram_we;
 
-  wire [DW-1:0] mem_val = mem[ram_addr];
+  //////////////////////////////////////////////////////////////////////////////
+  // Body
+  //////////////////////////////////////////////////////////////////////////////
+
+  assign ram_en = ~ram_cen & (ram_addr < (MEM_SIZE / 2));
+  assign ram_we = {ram_en & ~ram_wen[1], ram_en & ~ram_wen[0]};
 
   always @(posedge ram_clk) begin
-    if (~ram_cen & ram_addr < (MEM_SIZE / 2)) begin
-      if (ram_wen == 2'b00) begin
-        mem[ram_addr] <= ram_din;
-      end else if (ram_wen == 2'b01) begin
-        mem[ram_addr] <= {ram_din[DW-1:DW/2], mem_val[DW/2-1:0]};
-      end else if (ram_wen == 2'b10) begin
-        mem[ram_addr] <= {mem_val[DW-1:DW/2], ram_din[DW/2-1:0]};
-      end
+    if (ram_en) begin
       ram_addr_reg <= ram_addr;
     end
   end
 
-  assign ram_dout = mem[ram_addr_reg];
+  peripheral_spram_generic_bb #(
+    .AW      (AW),
+    .DW      (DW),
+    .MEM_SIZE(MEM_SIZE)
+  ) spram_generic_bb (
+    .clk  (ram_clk),
+    .we   (ram_we),
+    .din  (ram_din),
+    .waddr(ram_addr),
+    .raddr(ram_addr_reg),
+    .dout (ram_dout)
+  );
 endmodule  // peripheral_spram_bb

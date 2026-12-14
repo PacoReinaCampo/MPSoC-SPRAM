@@ -53,7 +53,7 @@ entity peripheral_spram_generic_wb is
     DEPTH   : integer := 256;
     MEMFILE : string  := "";
 
-    AW : integer := integer(log2(real(DEPTH)));
+    AW : integer := integer(ceil(log2(real(DEPTH))));
     DW : integer := 32
     );
   port (
@@ -80,16 +80,16 @@ begin
   begin
     if (rising_edge(clk)) then
       if (we(0) = '1') then
-        mem(to_integer(unsigned(raddr)))(7 downto 0) <= din(7 downto 0);
+        mem(to_integer(unsigned(waddr)))(7 downto 0) <= din(7 downto 0);
       end if;
       if (we(1) = '1') then
-        mem(to_integer(unsigned(raddr)))(15 downto 8) <= din(15 downto 8);
+        mem(to_integer(unsigned(waddr)))(15 downto 8) <= din(15 downto 8);
       end if;
       if (we(2) = '1') then
-        mem(to_integer(unsigned(raddr)))(23 downto 16) <= din(23 downto 16);
+        mem(to_integer(unsigned(waddr)))(23 downto 16) <= din(23 downto 16);
       end if;
       if (we(3) = '1') then
-        mem(to_integer(unsigned(raddr)))(31 downto 24) <= din(31 downto 24);
+        mem(to_integer(unsigned(waddr)))(31 downto 24) <= din(31 downto 24);
       end if;
       dout <= mem(to_integer(unsigned(raddr)));
     end if;

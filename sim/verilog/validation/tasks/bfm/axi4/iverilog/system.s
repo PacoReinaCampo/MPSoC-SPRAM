@@ -42,12 +42,10 @@
 ##                                                                               ##
 ###################################################################################
 
++incdir+../../../../../../../validation/tasks/library/bfm/axi4
+
 ../../../../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv
 
-../../../../../../../rtl/verilog/code/bfm/axi4/peripheral_bfm_master_axi4.sv
-../../../../../../../rtl/verilog/code/bfm/axi4/peripheral_bfm_slave_axi4.sv
+../../../../../../../validation/tasks/application/bfm/axi4/peripheral_design.sv
 
-../../../../../../../validation/tasks/library/bfm/axi4/peripheral_bfm_basic.sv
-../../../../../../../validation/tasks/library/bfm/axi4/peripheral_bfm_master_generic_axi4.sv
-../../../../../../../validation/tasks/library/bfm/axi4/peripheral_bfm_slave_generic_axi4.sv
-../../../../../../../validation/tasks/library/bfm/axi4/peripheral_bfm_testbench.sv
+../../../../../../../validation/tasks/library/bfm/axi4/peripheral_testbench.sv

@@ -44,10 +44,6 @@
 
 sv work ../../../../../../../rtl/verilog/code/pkg/peripheral/apb4/peripheral_apb4_pkg.sv
 
-sv work ../../../../../../../rtl/verilog/code/peripheral/apb4/peripheral_spram_apb4.sv
-sv work ../../../../../../../rtl/verilog/code/peripheral/apb4/peripheral_spram_1r1w.sv
-sv work ../../../../../../../rtl/verilog/code/peripheral/apb4/peripheral_spram_1r1w_generic.sv
+sv work ../../../../../../../validation/tasks/application/peripheral/apb4/peripheral_design.sv
 
-sv work ../../../../../../../validation/tasks/library/peripheral/apb4/peripheral_bfm_apb4.sv
-sv work ../../../../../../../validation/tasks/library/peripheral/apb4/peripheral_bfm_master_apb4.sv
-sv work ../../../../../../../validation/tasks/library/peripheral/apb4/peripheral_spram_testbench.sv
+sv work ../../../../../../../validation/tasks/library/peripheral/apb4/peripheral_testbench.sv

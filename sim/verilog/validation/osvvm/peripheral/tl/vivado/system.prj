@@ -42,10 +42,9 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-vhdl2008 work ../../../../../../../validation/osvvm/application/peripheral/tl/peripheral_osvvm_design.vhd
-vhdl2008 work ../../../../../../../validation/osvvm/application/peripheral/tl/peripheral_osvvm_design_pkg.vhd
+vhdl2008 work ../../../../../../../rtl/vhdl/code/pkg/peripheral/tl/peripheral_tl_pkg.vhd
+vhdl2008 work ../../../../../../../validation/osvvm/application/peripheral/tl/peripheral_design.vhd
 
-vhdl2008 work ../../../../../../../validation/osvvm/library/peripheral/tl/peripheral_osvvm_model.vhd
-vhdl2008 work ../../../../../../../validation/osvvm/library/peripheral/tl/peripheral_osvvm_model_pkg.vhd
+vhdl2008 work ../../../../../../../validation/osvvm/library/peripheral/tl/peripheral_model.vhd
 
-vhdl2008 work ../../../../../../../validation/osvvm/library/peripheral/tl/peripheral_osvvm_testbench.vhd
+vhdl2008 work ../../../../../../../validation/osvvm/library/peripheral/tl/peripheral_testbench.vhd

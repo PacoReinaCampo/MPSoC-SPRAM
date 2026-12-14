@@ -49,7 +49,7 @@ use work.peripheral_ahb4_pkg.all;
 
 entity peripheral_spram_ahb4 is
   generic (
-    MEM_SIZE          : integer := 256;  -- Memory in Bytes
+    MEM_SIZE          : integer := 0;    -- Memory in Bytes
     MEM_DEPTH         : integer := 256;  -- Memory depth
     PLEN              : integer := 64;
     XLEN              : integer := 64;
@@ -84,11 +84,10 @@ architecture rtl of peripheral_spram_ahb4 is
   -- Components
   ------------------------------------------------------------------------------
 
-  component peripheral_spram_1r1w
+  component peripheral_spram_generic_ahb4
     generic (
-      ABITS      : integer := 10;
-      DBITS      : integer := 32;
-      TECHNOLOGY : string  := "GENERIC"
+      ABITS : integer := 10;
+      DBITS : integer := 32
       );
     port (
       rst_ni : in std_logic;
@@ -102,7 +101,6 @@ architecture rtl of peripheral_spram_ahb4 is
 
       -- Read side
       raddr_i : in  std_logic_vector(ABITS-1 downto 0);
-      re_i    : in  std_logic;
       dout_o  : out std_logic_vector(DBITS-1 downto 0)
       );
   end component;
@@ -113,9 +111,9 @@ architecture rtl of peripheral_spram_ahb4 is
   constant BE_SIZE : integer := (XLEN+7)/8;
 
   constant MEM_SIZE_DEPTH : integer := 8*MEM_SIZE/XLEN;
-  constant REAL_MEM_DEPTH : integer := MEM_SIZE_DEPTH;
-  constant MEM_ABITS      : integer := integer(log2(real(REAL_MEM_DEPTH)));
-  constant MEM_ABITS_LSB  : integer := integer(log2(real(BE_SIZE)));
+  constant REAL_MEM_DEPTH : integer := maximum(MEM_DEPTH, MEM_SIZE_DEPTH);
+  constant MEM_ABITS      : integer := integer(ceil(log2(real(REAL_MEM_DEPTH))));
+  constant MEM_ABITS_LSB  : integer := integer(ceil(log2(real(BE_SIZE))));
 
   ------------------------------------------------------------------------------
   -- Variables
@@ -126,7 +124,11 @@ architecture rtl of peripheral_spram_ahb4 is
   signal contention : std_logic;
   signal ready      : std_logic;
 
-  signal dout : std_logic_vector(XLEN-1 downto 0);
+  signal mem_contention     : std_logic;
+  signal mem_contention_reg : std_logic;
+  signal mem_dout           : std_logic_vector(XLEN-1 downto 0);
+  signal din_dly            : std_logic_vector(XLEN-1 downto 0);
+  signal dout               : std_logic_vector(XLEN-1 downto 0);
 
   ------------------------------------------------------------------------------
   -- Functions
@@ -138,9 +140,9 @@ architecture rtl of peripheral_spram_ahb4 is
 
     variable full_be        : std_logic_vector(127 downto 0);
     variable haddr_masked   : std_logic_vector(6 downto 0);
-    variable address_offset : std_logic_vector (6 downto 0);
+    variable address_offset : std_logic_vector(6 downto 0);
 
-    variable gen_be_return : std_logic_vector (BE_SIZE-1 downto 0);
+    variable gen_be_return : std_logic_vector(BE_SIZE-1 downto 0);
   begin
     -- get number of active lanes for a 1024bit databus (max width) for this HSIZE
     case (hsize_s) is
@@ -236,61 +238,76 @@ begin
   -- We could do an exception for N3S here, but this file should be technology agnostic
   ready <= not (contention and reduce_nand(be));
 
-  --  * Hookup Memory Wrapper
-  --  * Use two-port memory, due to pipelined AHB bus;
-  --  *   the actual write to memory is 1 cycle late, causing read/write overlap
-  --  * This assumes there are input registers on the memory
-
-  ram_1r1w : peripheral_spram_1r1w
+  -- Hookup Memory Wrapper
+  -- Use two-port memory, due to pipelined AHB bus;
+  --   the actual write to memory is 1 cycle late, causing read/write overlap
+  -- This assumes there are input registers on the memory
+  spram_generic_ahb4 : peripheral_spram_generic_ahb4
     generic map (
-      ABITS      => MEM_ABITS,
-      DBITS      => XLEN,
-      TECHNOLOGY => TECHNOLOGY
+      ABITS => MEM_ABITS,
+      DBITS => XLEN
       )
     port map (
       rst_ni => HRESETn,
       clk_i  => HCLK,
 
       waddr_i => waddr(MEM_ABITS+MEM_ABITS_LSB-1 downto MEM_ABITS_LSB),
+      din_i   => HWDATA,
       we_i    => we,
       be_i    => be,
-      din_i   => HWDATA,
 
-      re_i    => '0',
       raddr_i => HADDR(MEM_ABITS+MEM_ABITS_LSB-1 downto MEM_ABITS_LSB),
-      dout_o  => dout
+      dout_o  => mem_dout
       );
+
+  -- Write-first bypass logic (integrated from 1r1w wrapper)
+  mem_contention <= we and to_stdlogic(HADDR(MEM_ABITS+MEM_ABITS_LSB-1 downto MEM_ABITS_LSB) = waddr(MEM_ABITS+MEM_ABITS_LSB-1 downto MEM_ABITS_LSB)) and reduce_and(be);
+
+  processing_3 : process (HCLK)
+  begin
+    if (rising_edge(HCLK)) then
+      mem_contention_reg <= mem_contention;
+      din_dly            <= HWDATA;
+    end if;
+  end process;
+
+  dout <= din_dly when (mem_contention_reg = '1') else mem_dout;
 
   -- AHB bus response
   HRESP <= HRESP_OKAY;                  -- always OK
 
-  processing_3 : process (HCLK, HRESETn)
-  begin
-    if (HRESETn = '0') then
-      HREADYOUT <= '1';
-    elsif (rising_edge(HCLK)) then
-      if (REGISTERED_OUTPUT = "NO") then
+  generating_0 : if (REGISTERED_OUTPUT = "NO") generate
+    processing_4 : process (HCLK, HRESETn)
+    begin
+      if (HRESETn = '0') then
+        HREADYOUT <= '1';
+      elsif (rising_edge(HCLK)) then
         HREADYOUT <= ready;
-      elsif (REGISTERED_OUTPUT /= "NO") then
+      end if;
+    end process;
+
+    HRDATA <= dout;
+  else generate
+    processing_5 : process (HCLK, HRESETn)
+    begin
+      if (HRESETn = '0') then
+        HREADYOUT <= '1';
+      elsif (rising_edge(HCLK)) then
         if (HTRANS = HTRANS_NONSEQ and HWRITE = '0') then
           HREADYOUT <= '0';
         else
           HREADYOUT <= '1';
         end if;
       end if;
-    end if;
-  end process;
+    end process;
 
-  processing_4 : process (HCLK, dout)
-  begin
-    if (REGISTERED_OUTPUT = "NO") then
-      HRDATA <= dout;
-    elsif (REGISTERED_OUTPUT /= "NO") then
+    processing_6 : process (HCLK)
+    begin
       if (rising_edge(HCLK)) then
         if (HREADY = '1') then
           HRDATA <= dout;
         end if;
       end if;
-    end if;
-  end process;
+    end process;
+  end generate;
 end rtl;

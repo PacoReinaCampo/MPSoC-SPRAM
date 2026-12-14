@@ -11,7 +11,7 @@
 //                                                                            //
 //              MPSoC-RISCV CPU                                               //
 //              Bus Interface Unit                                            //
-//              TILELINK Bus Interface                                             //
+//              TILELINK Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2017-2018 by the author(s)
@@ -39,18 +39,18 @@
 //   Francisco Javier Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_spram_generic_tl #(
-  parameter PLEN = 64,
+  parameter PLEN = 10,
   parameter XLEN = 64
 ) (
   input rst,
   input clk,
 
-  input                 req_i,
-  input                 we_i,
-  input      [     2:0] be_i,
-  input      [PLEN-1:0] addr_i,
-  input      [XLEN-1:0] data_i,
-  output reg [XLEN-1:0] data_o
+  input                       req_i,
+  input                       we_i,
+  input      [(XLEN+7)/8-1:0] be_i,
+  input      [PLEN      -1:0] addr_i,
+  input      [XLEN      -1:0] data_i,
+  output reg [XLEN      -1:0] data_o
 );
 
   //////////////////////////////////////////////////////////////////////////////
@@ -60,7 +60,7 @@ module peripheral_spram_generic_tl #(
   genvar i;
 
   // Memory Array
-  logic [XLEN-1:0] memory_array [2**PLEN-1:0];
+  logic [XLEN-1:0] memory_array[2**PLEN-1:0];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -68,17 +68,17 @@ module peripheral_spram_generic_tl #(
 
   // write side
   generate
-    for (i = 0; i < XLEN/16; i = i+1) begin : write
-      if (i*16+16 > XLEN) begin
+    for (i = 0; i < (XLEN + 7) / 8; i = i + 1) begin : write
+      if (i * 8 + 8 > XLEN) begin
         always @(posedge clk) begin
           if (req_i && we_i && be_i[i]) begin
-            memory_array[addr_i][XLEN-1:i*16] <= data_i[XLEN-1:i*16];
+            memory_array[addr_i][XLEN-1:i*8] <= data_i[XLEN-1:i*8];
           end
         end
       end else begin
         always @(posedge clk) begin
           if (req_i && we_i && be_i[i]) begin
-            memory_array[addr_i][i*16+:16] <= data_i[i*16+:16];
+            memory_array[addr_i][i*8+:8] <= data_i[i*8+:8];
           end
         end
       end

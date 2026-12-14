@@ -51,7 +51,7 @@ module peripheral_bfm_master_tl #(
   output reg  [TL_SZW  -1:0] d_size,
   output reg  [TL_SRCW -1:0] d_source,
   output reg  [TL_SINKW-1:0] d_sink,
-  output reg                 d_denied
+  output reg                 d_denied,
   output reg  [TL_DW   -1:0] d_data,
   output reg                 d_corrupt,
   output reg                 d_valid,

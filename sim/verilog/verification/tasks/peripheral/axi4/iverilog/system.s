@@ -42,8 +42,10 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../rtl/verilog/code/peripheral/axi4/peripheral_spram_axi4.sv
-../../../../../../../rtl/verilog/code/peripheral/axi4/peripheral_spram_bridge_axi4.sv
-../../../../../../../rtl/verilog/code/peripheral/axi4/peripheral_spram_generic_axi4.sv
++incdir+../../../../../../../verification/tasks/library/peripheral/axi4
 
-../../../../../../../verification/tasks/library/peripheral/axi4/peripheral_spram_testbench.sv
+../../../../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv
+
+../../../../../../../verification/tasks/application/peripheral/axi4/peripheral_design.sv
+
+../../../../../../../verification/tasks/library/peripheral/axi4/peripheral_testbench.sv

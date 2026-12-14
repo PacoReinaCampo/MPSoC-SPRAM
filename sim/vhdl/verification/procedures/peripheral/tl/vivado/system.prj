@@ -42,10 +42,9 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-vhdl2008 work ../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
-vhdl2008 work ../../../../../../../rtl/vhdl/code/pkg/peripheral/tl/peripheral_biu_pkg.vhd
+vhdl2008 work ../../../../../../../rtl/vhdl/code/pkg/peripheral/tl/peripheral_tl_pkg.vhd
+vhdl2008 work ../../../../../../../verification/procedures/application/peripheral/tl/peripheral_design.vhd
 
-vhdl2008 work ../../../../../../../rtl/vhdl/code/peripheral/tl/peripheral_spram_generic_tl.vhd
-vhdl2008 work ../../../../../../../rtl/vhdl/code/peripheral/tl/peripheral_spram_tl.vhd
+vhdl2008 work ../../../../../../../verification/procedures/library/peripheral/tl/peripheral_model.vhd
 
-vhdl2008 work ../../../../../../../verification/procedures/library/peripheral/tl/peripheral_spram_testbench.vhd
+vhdl2008 work ../../../../../../../verification/procedures/library/peripheral/tl/peripheral_testbench.vhd

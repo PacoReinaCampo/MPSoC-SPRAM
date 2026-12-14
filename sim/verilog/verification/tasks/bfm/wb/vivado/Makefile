@@ -89,11 +89,11 @@
 all: build simulate
 
 build:
-	xvlog -i ../../../../../../../rtl/verilog/code/pkg/wb -prj system.prj
+	xvlog -prj system.prj
 
 simulate:
-	xelab peripheral_bfm_testbench
-	xsim -R peripheral_bfm_testbench
+	xelab peripheral_testbench
+	xsim -R peripheral_testbench
 
 clean:
 	rm -rf *.dir *.jou *.log *.pb *.vcd .Xil wb_bfm.tap

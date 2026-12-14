@@ -42,10 +42,9 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-vhdl2008 work ../../../../../../../validation/osvvm/application/bfm/axi4/peripheral_osvvm_design.vhd
-vhdl2008 work ../../../../../../../validation/osvvm/application/bfm/axi4/peripheral_osvvm_design_pkg.vhd
+vhdl2008 work ../../../../../../../rtl/vhdl/code/pkg/peripheral/axi4/peripheral_axi4_pkg.vhd
+vhdl2008 work ../../../../../../../validation/osvvm/application/bfm/axi4/peripheral_design.vhd
 
-vhdl2008 work ../../../../../../../validation/osvvm/library/bfm/axi4/peripheral_osvvm_model.vhd
-vhdl2008 work ../../../../../../../validation/osvvm/library/bfm/axi4/peripheral_osvvm_model_pkg.vhd
+vhdl2008 work ../../../../../../../validation/osvvm/library/bfm/axi4/peripheral_model.vhd
 
-vhdl2008 work ../../../../../../../validation/osvvm/library/bfm/axi4/peripheral_osvvm_testbench.vhd
+vhdl2008 work ../../../../../../../validation/osvvm/library/bfm/axi4/peripheral_testbench.vhd

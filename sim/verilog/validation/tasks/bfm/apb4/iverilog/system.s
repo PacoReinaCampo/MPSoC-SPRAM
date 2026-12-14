@@ -42,8 +42,10 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../validation/tasks/library/bfm/apb4/peripheral_gpio_apb4.sv
++incdir+../../../../../../../validation/tasks/library/bfm/apb4
 
-../../../../../../../validation/tasks/library/bfm/apb4/peripheral_bfm_apb4.sv
-../../../../../../../validation/tasks/library/bfm/apb4/peripheral_bfm_master_apb4.sv
-../../../../../../../validation/tasks/library/bfm/apb4/peripheral_bfm_testbench.sv
+../../../../../../../rtl/verilog/code/pkg/peripheral/apb4/peripheral_apb4_pkg.sv
+
+../../../../../../../validation/tasks/application/bfm/apb4/peripheral_design.sv
+
+../../../../../../../validation/tasks/library/bfm/apb4/peripheral_testbench.sv

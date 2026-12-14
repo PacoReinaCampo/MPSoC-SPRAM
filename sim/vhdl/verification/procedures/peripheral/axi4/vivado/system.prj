@@ -42,6 +42,9 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-vhdl2008 work ../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_spram_axi4.vhd
+vhdl2008 work ../../../../../../../rtl/vhdl/code/pkg/peripheral/axi4/peripheral_axi4_pkg.vhd
+vhdl2008 work ../../../../../../../verification/procedures/application/peripheral/axi4/peripheral_design.vhd
 
-vhdl2008 work ../../../../../../../verification/procedures/library/peripheral/axi4/peripheral_spram_testbench.vhd
+vhdl2008 work ../../../../../../../verification/procedures/library/peripheral/axi4/peripheral_model.vhd
+
+vhdl2008 work ../../../../../../../verification/procedures/library/peripheral/axi4/peripheral_testbench.vhd

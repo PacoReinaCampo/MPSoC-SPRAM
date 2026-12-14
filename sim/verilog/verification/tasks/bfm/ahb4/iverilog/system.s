@@ -42,9 +42,10 @@
 ##                                                                               ##
 ###################################################################################
 
++incdir+../../../../../../../verification/tasks/library/bfm/ahb4
+
 ../../../../../../../rtl/verilog/code/pkg/peripheral/ahb4/peripheral_ahb4_pkg.sv
 
-../../../../../../../verification/tasks/library/bfm/ahb4/peripheral_bfm_ahb4.sv
-../../../../../../../verification/tasks/library/bfm/ahb4/peripheral_bfm_master_ahb4.sv
-../../../../../../../verification/tasks/library/bfm/ahb4/peripheral_bfm_testbench.sv
-../../../../../../../verification/tasks/library/bfm/ahb4/peripheral_timer_ahb4.sv
+../../../../../../../verification/tasks/application/bfm/ahb4/peripheral_design.sv
+
+../../../../../../../verification/tasks/library/bfm/ahb4/peripheral_testbench.sv

@@ -1,5 +1,5 @@
-ghdl -a --std=08 ../../../../../../../validation/osvvm/application/bfm/bb/peripheral_osvvm_design.vhd
-ghdl -a --std=08 ../../../../../../../validation/osvvm/application/bfm/bb/peripheral_osvvm_design_pkg.vhd
-ghdl -a --std=08 ../../../../../../../validation/osvvm/library/bfm/bb/peripheral_osvvm_model.vhd
-ghdl -a --std=08 ../../../../../../../validation/osvvm/library/bfm/bb/peripheral_osvvm_model_pkg.vhd
-ghdl -a --std=08 ../../../../../../../validation/osvvm/library/bfm/bb/peripheral_osvvm_testbench.vhd
+set -e
+ghdl -a --std=08 ../../../../../../../rtl/vhdl/code/pkg/peripheral/bb/peripheral_bb_pkg.vhd
+ghdl -a --std=08 ../../../../../../../validation/osvvm/application/bfm/bb/peripheral_design.vhd
+ghdl -a --std=08 ../../../../../../../validation/osvvm/library/bfm/bb/peripheral_model.vhd
+ghdl -a --std=08 ../../../../../../../validation/osvvm/library/bfm/bb/peripheral_testbench.vhd

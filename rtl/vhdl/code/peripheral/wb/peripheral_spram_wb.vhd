@@ -55,7 +55,7 @@ entity peripheral_spram_wb is
     MEMFILE : string  := "";
     -- Wishbone parameters
     DW      : integer := 32;
-    AW      : integer := integer(log2(real(DEPTH)))
+    AW      : integer := integer(ceil(log2(real(DEPTH))))
     );
   port (
     wb_clk_i : in std_logic;
@@ -87,7 +87,7 @@ architecture rtl of peripheral_spram_wb is
       DEPTH   : integer := 256;
       MEMFILE : string  := "";
 
-      AW : integer := integer(log2(real(DEPTH)));
+      AW : integer := integer(ceil(log2(real(DEPTH))));
       DW : integer := 32
       );
     port (
@@ -152,7 +152,7 @@ architecture rtl of peripheral_spram_wb is
       when CTI_END_OF_BURST =>
         wb_is_last_return := '1';
       when others =>
-        null;
+        wb_is_last_return := '1';
     end case;
     return wb_is_last_return;
   end wb_is_last;
@@ -262,15 +262,15 @@ begin
       DEPTH   => DEPTH/4,
       MEMFILE => MEMFILE,
 
-      AW => integer(log2(real(DEPTH/4))),
+      AW => integer(ceil(log2(real(DEPTH/4)))),
       DW => DW
       )
     port map (
       clk   => wb_clk_i,
       we    => we_i,
       din   => wb_dat_i,
-      waddr => adr_r(integer(log2(real(DEPTH/4)))-1 downto 0),
-      raddr => adr(integer(log2(real(DEPTH/4)))-1 downto 0),
+      waddr => adr_r(AW-1 downto 2),
+      raddr => adr(AW-1 downto 2),
       dout  => wb_dat_o
       );
 

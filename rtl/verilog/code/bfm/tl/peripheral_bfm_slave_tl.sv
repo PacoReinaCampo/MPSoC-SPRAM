@@ -51,7 +51,7 @@ module peripheral_bfm_slave_tl #(
   input  wire [TL_SZW  -1:0] d_size,
   input  wire [TL_SRCW -1:0] d_source,
   input  wire [TL_SINKW-1:0] d_sink,
-  input  wire                d_denied
+  input  wire                d_denied,
   input  wire [TL_DW   -1:0] d_data,
   input  wire                d_corrupt,
   input  wire                d_valid,
