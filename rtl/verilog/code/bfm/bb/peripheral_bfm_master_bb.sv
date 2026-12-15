@@ -11,10 +11,10 @@
 //                                                                            //
 //              Peripheral-BFM for MPSoC                                      //
 //              Bus Functional Model for MPSoC                                //
-//              AMBA4 AXI-Lite Bus Interface                                  //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
-// Copyright (c) 2018-2019 by the author(s)
+// Copyright (c) 2018-2025 by the author(s)
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -38,53 +38,32 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+import peripheral_bb_pkg::*;
+
 module peripheral_bfm_master_bb (
-
   // Global Signals
-  input wire aclk,
-  input wire aresetn, // Active LOW
+  input  logic                     mclk,      // Main system clock
+  input  logic                     puc_rst,   // Main system reset (high active)
 
-  // Write Address Channel
-  output reg  [ 3:0] awid,     // Address Write ID
-  output reg  [31:0] awadr,    // Write Address
-  output reg  [ 3:0] awlen,    // Burst Length
-  output reg  [ 2:0] awsize,   // Burst Size
-  output reg  [ 1:0] awburst,  // Burst Type
-  output reg  [ 1:0] awlock,   // Lock Type
-  output reg  [ 3:0] awcache,  // Cache Type
-  output reg  [ 2:0] awprot,   // Protection Type
-  output reg         awvalid,  // Write Address Valid   
-  input  wire        awready,  // Write Address Ready
-
-  // Write Data Channel
-  output reg  [ 3:0] wid,     // Write ID
-  output reg  [31:0] wrdata,  // Write Data
-  output reg  [ 3:0] wstrb,   // Write Strobes
-  output reg         wlast,   // Write Last
-  output reg         wvalid,  // Write Valid   
-  input  wire        wready,  // Write Ready
-
-  // Write Response CHannel
-  output reg  [3:0] bid,     // Response ID
-  output reg  [1:0] bresp,   // Write Response
-  output reg        bvalid,  // Write Response Valid   
-  input  wire       bready,  // Response Ready
-
-  // Read Address Channel
-  output reg  [ 3:0] arid,     // Read Address ID
-  output reg  [31:0] araddr,   // Read Address
-  output reg  [ 3:0] arlen,    // Burst Length
-  output reg  [ 2:0] arsize,   // Burst Size
-  output reg  [ 1:0] arlock,   // Lock Type
-  output reg  [ 3:0] arcache,  // Cache Type
-  output reg  [ 2:0] arprot,   // Protection Type
-  output reg         arvalid,  // Read Address Valid   
-  input  wire        arready,  // Read Address Ready
-  input  wire [ 3:0] rid,      // Read ID
-  input  wire [31:0] rdata,    // Read Data
-  input  wire [ 1:0] rresp,    // Read Response
-  input  wire        rlast,    // Read Last
-  input  wire        rvalid,   // Read Valid
-  output reg         rready    // Read Ready
+  // BackBone Bus (Master side)
+  output logic [BB_ADDR_WIDTH-1:0] per_addr,  // Peripheral address (14-bit word address)
+  output logic [BB_DATA_WIDTH-1:0] per_din,   // Peripheral data output to slave
+  output logic                     per_en,    // Peripheral enable (high active)
+  output logic [  BB_WE_WIDTH-1:0] per_we,    // Peripheral write enable (high active, byte strobes)
+  input  logic [BB_DATA_WIDTH-1:0] per_dout   // Peripheral data input from slave
 );
-endmodule  // peripheral_bfm_master_generic_bb
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Body
+  //////////////////////////////////////////////////////////////////////////////
+
+  always @(posedge mclk or posedge puc_rst) begin
+    if (puc_rst) begin
+      per_addr <= {BB_ADDR_WIDTH{1'b0}};
+      per_din  <= {BB_DATA_WIDTH{1'b0}};
+      per_en   <= 1'b0;
+      per_we   <= {BB_WE_WIDTH{1'b0}};
+    end
+  end
+
+endmodule  // peripheral_bfm_master_bb

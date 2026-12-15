@@ -11,7 +11,7 @@
 //                                                                            //
 //              Package                                                       //
 //              Bus Functional Model                                          //
-//              WishBone Bus Interface                                        //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2018-2019 by the author(s)
@@ -49,7 +49,7 @@ package peripheral_bb_pkg;
   localparam DW = 32;
   localparam MEMORY_SIZE = 32'hFFFFFFFF;
 
-  // openMSP430 BackBone 16-bit peripheral bus parameters (template_periph_16b)
+  // BackBone Bus 16-bit peripheral parameters
   localparam BB_ADDR_WIDTH = 14;
   localparam BB_DATA_WIDTH = 16;
   localparam BB_WE_WIDTH   = 2;

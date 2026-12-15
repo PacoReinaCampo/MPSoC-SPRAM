@@ -10,10 +10,11 @@
 //                                                                            //
 //                                                                            //
 //              MSP430 CPU                                                    //
-//              Processing Unit                                               //
+//              Single Port RAM                                               //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
-// Copyright (c) 2015-2016 by the author(s)
+// Copyright (c) 2015-2025 by the author(s)
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, are permitted provided that the following conditions
@@ -44,51 +45,75 @@
 //   Olivier Girard <olgirard@gmail.com>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// BackBone Bus 16-bit Single-Port RAM
 module peripheral_spram_bb #(
-  parameter AW       = 6,   // Address bus
-  parameter DW       = 16,  // Data bus
-  parameter MEM_SIZE = 256  // Memory size in bytes
+  parameter [14:0] BASE_ADDR = peripheral_bb_pkg::BB_BASE_ADDR,  // Peripheral base byte address
+  parameter        MEM_SIZE  = 256,                              // Memory size in bytes
+  parameter        AW        = $clog2(MEM_SIZE/2),               // Word address width
+  parameter        DW        = peripheral_bb_pkg::BB_DATA_WIDTH  // Data bus width (16-bit)
 ) (
-  input ram_clk,  // RAM clock
-
-  input  [AW-1:0] ram_addr,  // RAM address
-  output [DW-1:0] ram_dout,  // RAM data output
-  input  [DW-1:0] ram_din,   // RAM data input
-  input           ram_cen,   // RAM chip enable (low active)
-  input  [   1:0] ram_wen    // RAM write enable (low active)
+  output [peripheral_bb_pkg::BB_DATA_WIDTH-1:0] per_dout,  // Peripheral data output
+  input                                         mclk,      // Main system clock
+  input  [peripheral_bb_pkg::BB_ADDR_WIDTH-1:0] per_addr,  // Peripheral address (14-bit word address)
+  input  [peripheral_bb_pkg::BB_DATA_WIDTH-1:0] per_din,   // Peripheral data input
+  input                                         per_en,    // Peripheral enable (high active)
+  input  [  peripheral_bb_pkg::BB_WE_WIDTH-1:0] per_we,    // Peripheral write enable (high active, byte strobes)
+  input                                         puc_rst    // Main system reset (high active)
 );
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Constants
+  //////////////////////////////////////////////////////////////////////////////
+
+  localparam BB_ADDR_WIDTH = peripheral_bb_pkg::BB_ADDR_WIDTH;
+  localparam BB_DATA_WIDTH = peripheral_bb_pkg::BB_DATA_WIDTH;
+  localparam BB_WE_WIDTH   = peripheral_bb_pkg::BB_WE_WIDTH;
+
+  localparam [BB_ADDR_WIDTH-1:0] BASE_WORD = BASE_ADDR[14:1];
+  localparam                     MEM_WORDS = MEM_SIZE / 2;
 
   //////////////////////////////////////////////////////////////////////////////
   // Variables
   //////////////////////////////////////////////////////////////////////////////
 
-  reg  [AW-1:0] ram_addr_reg;
-  wire          ram_en;
-  wire [   1:0] ram_we;
+  wire                     reg_sel;
+  wire [BB_ADDR_WIDTH-1:0] word_offset;
+  wire [           AW-1:0] mem_addr;
+  wire                     reg_read;
+  wire [  BB_WE_WIDTH-1:0] reg_we;
+  wire                     reg_rd;
+  wire [           DW-1:0] mem_dout;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  assign ram_en = ~ram_cen & (ram_addr < (MEM_SIZE / 2));
-  assign ram_we = {ram_en & ~ram_wen[1], ram_en & ~ram_wen[0]};
+  // 1) Address decoder
+  assign reg_sel     = per_en & (per_addr >= BASE_WORD) & (per_addr < (BASE_WORD + MEM_WORDS[BB_ADDR_WIDTH-1:0]));
+  assign word_offset = per_addr - BASE_WORD;
+  assign mem_addr    = word_offset[AW-1:0];
 
-  always @(posedge ram_clk) begin
-    if (ram_en) begin
-      ram_addr_reg <= ram_addr;
-    end
-  end
+  // 2) Read / byte-lane write enables
+  assign reg_read    = ~(|per_we);
+  assign reg_we      = {reg_sel & per_we[1], reg_sel & per_we[0]};
+  assign reg_rd      = reg_sel & reg_read;
 
+  // 3) Generic 16-bit SPRAM storage
   peripheral_spram_generic_bb #(
     .AW      (AW),
     .DW      (DW),
     .MEM_SIZE(MEM_SIZE)
   ) spram_generic_bb (
-    .clk  (ram_clk),
-    .we   (ram_we),
-    .din  (ram_din),
-    .waddr(ram_addr),
-    .raddr(ram_addr_reg),
-    .dout (ram_dout)
+    .clk    (mclk),
+    .puc_rst(puc_rst),
+    .we     (reg_we),
+    .din    (per_din),
+    .waddr  (mem_addr),
+    .raddr  (mem_addr),
+    .dout   (mem_dout)
   );
+
+  // 4) Data output generation (OR-bus compatible: 16'h0000 when unselected or during write)
+  assign per_dout = reg_rd ? mem_dout : {BB_DATA_WIDTH{1'b0}};
+
 endmodule  // peripheral_spram_bb

@@ -11,7 +11,7 @@
 //                                                                            //
 //              MPSoC-SPRAM Verification Template                             //
 //              Classes BFM Design Template                                   //
-//              openMSP430 BackBone Bus Interface                             //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -40,7 +40,7 @@
 
 import peripheral_bb_pkg::*;
 
-// openMSP430-compatible 16-bit BackBone peripheral template (ref: template_periph_16b.v)
+// BackBone Bus 16-bit peripheral template
 module peripheral_design #(
   parameter [14:0] BASE_ADDR = BB_BASE_ADDR
 ) (

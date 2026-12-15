@@ -11,7 +11,7 @@
 //                                                                            //
 //              MPSoC-SPRAM Verification Template                             //
 //              Classes BFM Generator Class                                   //
-//              openMSP430 BackBone Bus Interface                             //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -53,7 +53,7 @@ class peripheral_generator;
       wr_tr = new();
       if (!wr_tr.randomize()) $fatal(1, "Randomization failed");
       wr_tr.is_write = 1'b1;
-      wr_tr.strb     = (i == 0) ? 2'b11 : ((i == 1) ? 2'b01 : 2'b11);
+      wr_tr.strb     = (i == 0) ? 2'b11 : ((i == 1) ? 2'b01 : ((i == 2) ? 2'b10 : 2'b11));
       generator_to_driver.put(wr_tr);
 
       rd_tr = new();

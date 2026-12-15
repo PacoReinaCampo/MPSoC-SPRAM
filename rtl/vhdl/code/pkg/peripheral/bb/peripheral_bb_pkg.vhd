@@ -55,7 +55,7 @@ package peripheral_bb_pkg is
   constant DW          : integer                       := 32;
   constant MEMORY_SIZE : std_logic_vector(31 downto 0) := X"FFFFFFFF";
 
-  -- openMSP430 BackBone 16-bit peripheral bus parameters (template_periph_16b)
+  -- BackBone Bus 16-bit peripheral parameters
   constant BB_ADDR_WIDTH : integer                       := 14;
   constant BB_DATA_WIDTH : integer                       := 16;
   constant BB_WE_WIDTH   : integer                       := 2;

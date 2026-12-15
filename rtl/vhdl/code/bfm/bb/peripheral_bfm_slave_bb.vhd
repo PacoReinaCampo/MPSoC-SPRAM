@@ -15,7 +15,7 @@
 --                                                                            --
 --------------------------------------------------------------------------------
 
--- Copyright (c) 2018-2019 by the author(s)
+-- Copyright (c) 2018-2025 by the author(s)
 --
 -- Permission is hereby granted, free of charge, to any person obtaining a copy
 -- of this software and associated documentation files (the "Software"), to deal
@@ -42,58 +42,76 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
+use work.peripheral_bb_pkg.all;
 
+-- BackBone Bus 16-bit slave BFM
 entity peripheral_bfm_slave_bb is
+  generic (
+    BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
+  );
   port (
-    -- Global Signals
-    aclk    : in std_logic;
-    aresetn : in std_logic;             -- Active LOW
-
-    -- Write Address Channel
-    awid    : in  std_logic_vector(3 downto 0);   -- Address Write ID
-    awadr   : in  std_logic_vector(31 downto 0);  -- Write Address
-    awlen   : in  std_logic_vector(3 downto 0);   -- Burst Length
-    awsize  : in  std_logic_vector(2 downto 0);   -- Burst Size
-    awburst : in  std_logic_vector(1 downto 0);   -- Burst Type
-    awlock  : in  std_logic_vector(1 downto 0);   -- Lock Type
-    awcache : in  std_logic_vector(3 downto 0);   -- Cache Type
-    awprot  : in  std_logic_vector(2 downto 0);   -- Protection Type
-    awvalid : in  std_logic;                      -- Write Address Valid
-    awready : out std_logic;                      -- Write Address Ready
-
-    -- Write Data Channel
-    wid    : in  std_logic_vector(3 downto 0);   -- Write ID
-    wrdata : in  std_logic_vector(31 downto 0);  -- Write Data
-    wstrb  : in  std_logic_vector(3 downto 0);   -- Write Strobes
-    wlast  : in  std_logic;                      -- Write Last
-    wvalid : in  std_logic;                      -- Write Valid
-    wready : out std_logic;                      -- Write Ready
-
-    -- Write Response Channel
-    bid    : out std_logic_vector(3 downto 0);   -- Response ID
-    bresp  : out std_logic_vector(1 downto 0);   -- Write Response
-    bvalid : out std_logic;                      -- Write Response Valid
-    bready : in  std_logic;                      -- Response Ready
-
-    -- Read Address Channel
-    arid    : in  std_logic_vector(3 downto 0);   -- Read Address ID
-    araddr  : in  std_logic_vector(31 downto 0);  -- Read Address
-    arlen   : in  std_logic_vector(3 downto 0);   -- Burst Length
-    arsize  : in  std_logic_vector(2 downto 0);   -- Burst Size
-    arlock  : in  std_logic_vector(1 downto 0);   -- Lock Type
-    arcache : in  std_logic_vector(3 downto 0);   -- Cache Type
-    arprot  : in  std_logic_vector(2 downto 0);   -- Protection Type
-    arvalid : in  std_logic;                      -- Read Address Valid
-    arready : out std_logic;                      -- Read Address Ready
-    rid     : out std_logic_vector(3 downto 0);   -- Read ID
-    rdata   : out std_logic_vector(31 downto 0);  -- Read Data
-    rresp   : out std_logic_vector(1 downto 0);   -- Read Response
-    rlast   : out std_logic;                      -- Read Last
-    rvalid  : out std_logic;                      -- Read Valid
-    rready  : in  std_logic                       -- Read Ready
-    );
+    per_dout : out std_logic_vector(BB_DATA_WIDTH - 1 downto 0);  -- Peripheral data output
+    mclk     : in  std_logic;                                     -- Main system clock
+    per_addr : in  std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);  -- Peripheral address (14-bit word address)
+    per_din  : in  std_logic_vector(BB_DATA_WIDTH - 1 downto 0);  -- Peripheral data input
+    per_en   : in  std_logic;                                     -- Peripheral enable (high active)
+    per_we   : in  std_logic_vector(BB_WE_WIDTH - 1 downto 0);    -- Peripheral write enable (high active, byte strobes)
+    puc_rst  : in  std_logic                                      -- Main system reset (high active)
+  );
 end peripheral_bfm_slave_bb;
 
 architecture rtl of peripheral_bfm_slave_bb is
+  signal reg_sel : std_logic;
+  signal reg_wr  : std_logic_vector(BB_WE_WIDTH - 1 downto 0);
+  signal reg_rd  : std_logic;
+
+  signal cntrl1 : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal cntrl2 : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal cntrl3 : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal cntrl4 : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
 begin
+  reg_sel <= '1' when (per_en = '1' and per_addr(BB_ADDR_WIDTH - 1 downto 2) = BASE_ADDR(14 downto 3)) else '0';
+  reg_wr  <= per_we when reg_sel = '1' else "00";
+  reg_rd  <= '1' when (reg_sel = '1' and per_we = "00") else '0';
+
+  process (mclk, puc_rst)
+  begin
+    if puc_rst = '1' then
+      cntrl1 <= (others => '0');
+      cntrl2 <= (others => '0');
+      cntrl3 <= (others => '0');
+      cntrl4 <= (others => '0');
+    elsif rising_edge(mclk) then
+      if reg_sel = '1' then
+        case per_addr(1 downto 0) is
+          when BB_CNTRL1 =>
+            if reg_wr(0) = '1' then cntrl1(7 downto 0)  <= per_din(7 downto 0);  end if;
+            if reg_wr(1) = '1' then cntrl1(15 downto 8) <= per_din(15 downto 8); end if;
+          when BB_CNTRL2 =>
+            if reg_wr(0) = '1' then cntrl2(7 downto 0)  <= per_din(7 downto 0);  end if;
+            if reg_wr(1) = '1' then cntrl2(15 downto 8) <= per_din(15 downto 8); end if;
+          when BB_CNTRL3 =>
+            if reg_wr(0) = '1' then cntrl3(7 downto 0)  <= per_din(7 downto 0);  end if;
+            if reg_wr(1) = '1' then cntrl3(15 downto 8) <= per_din(15 downto 8); end if;
+          when others =>
+            if reg_wr(0) = '1' then cntrl4(7 downto 0)  <= per_din(7 downto 0);  end if;
+            if reg_wr(1) = '1' then cntrl4(15 downto 8) <= per_din(15 downto 8); end if;
+        end case;
+      end if;
+    end if;
+  end process;
+
+  process (reg_rd, per_addr, cntrl1, cntrl2, cntrl3, cntrl4)
+  begin
+    if reg_rd = '1' then
+      case per_addr(1 downto 0) is
+        when BB_CNTRL1 => per_dout <= cntrl1;
+        when BB_CNTRL2 => per_dout <= cntrl2;
+        when BB_CNTRL3 => per_dout <= cntrl3;
+        when others    => per_dout <= cntrl4;
+      end case;
+    else
+      per_dout <= (others => '0');
+    end if;
+  end process;
 end rtl;

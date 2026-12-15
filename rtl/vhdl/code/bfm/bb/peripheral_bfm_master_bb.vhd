@@ -15,7 +15,7 @@
 --                                                                            --
 --------------------------------------------------------------------------------
 
--- Copyright (c) 2018-2019 by the author(s)
+-- Copyright (c) 2018-2025 by the author(s)
 --
 -- Permission is hereby granted, free of charge, to any person obtaining a copy
 -- of this software and associated documentation files (the "Software"), to deal
@@ -42,58 +42,34 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
+use work.peripheral_bb_pkg.all;
 
 entity peripheral_bfm_master_bb is
   port (
     -- Global Signals
-    aclk    : in std_logic;
-    aresetn : in std_logic;             -- Active LOW
+    mclk    : in std_logic;  -- Main system clock
+    puc_rst : in std_logic;  -- Main system reset (high active)
 
-    -- Write Address Channel
-    awid    : out std_logic_vector(3 downto 0);   -- Address Write ID
-    awadr   : out std_logic_vector(31 downto 0);  -- Write Address
-    awlen   : out std_logic_vector(3 downto 0);   -- Burst Length
-    awsize  : out std_logic_vector(2 downto 0);   -- Burst Size
-    awburst : out std_logic_vector(1 downto 0);   -- Burst Type
-    awlock  : out std_logic_vector(1 downto 0);   -- Lock Type
-    awcache : out std_logic_vector(3 downto 0);   -- Cache Type
-    awprot  : out std_logic_vector(2 downto 0);   -- Protection Type
-    awvalid : out std_logic;                      -- Write Address Valid
-    awready : in  std_logic;                      -- Write Address Ready
-
-    -- Write Data Channel
-    wid    : out std_logic_vector(3 downto 0);   -- Write ID
-    wrdata : out std_logic_vector(31 downto 0);  -- Write Data
-    wstrb  : out std_logic_vector(3 downto 0);   -- Write Strobes
-    wlast  : out std_logic;                      -- Write Last
-    wvalid : out std_logic;                      -- Write Valid
-    wready : in  std_logic;                      -- Write Ready
-
-    -- Write Response Channel
-    bid    : out std_logic_vector(3 downto 0);   -- Response ID
-    bresp  : out std_logic_vector(1 downto 0);   -- Write Response
-    bvalid : out std_logic;                      -- Write Response Valid
-    bready : in  std_logic;                      -- Response Ready
-
-    -- Read Address Channel
-    arid    : out std_logic_vector(3 downto 0);   -- Read Address ID
-    araddr  : out std_logic_vector(31 downto 0);  -- Read Address
-    arlen   : out std_logic_vector(3 downto 0);   -- Burst Length
-    arsize  : out std_logic_vector(2 downto 0);   -- Burst Size
-    arlock  : out std_logic_vector(1 downto 0);   -- Lock Type
-    arcache : out std_logic_vector(3 downto 0);   -- Cache Type
-    arprot  : out std_logic_vector(2 downto 0);   -- Protection Type
-    arvalid : out std_logic;                      -- Read Address Valid
-    arready : in  std_logic;                      -- Read Address Ready
-    rid     : in  std_logic_vector(3 downto 0);   -- Read ID
-    rdata   : in  std_logic_vector(31 downto 0);  -- Read Data
-    rresp   : in  std_logic_vector(1 downto 0);   -- Read Response
-    rlast   : in  std_logic;                      -- Read Last
-    rvalid  : in  std_logic;                      -- Read Valid
-    rready  : out std_logic                       -- Read Ready
-    );
+    -- BackBone Bus (Master side)
+    per_addr : out std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);  -- Peripheral address (14-bit word address)
+    per_din  : out std_logic_vector(BB_DATA_WIDTH - 1 downto 0);  -- Peripheral data output to slave
+    per_en   : out std_logic;                                     -- Peripheral enable (high active)
+    per_we   : out std_logic_vector(BB_WE_WIDTH - 1 downto 0);    -- Peripheral write enable (high active, byte strobes)
+    per_dout : in  std_logic_vector(BB_DATA_WIDTH - 1 downto 0)   -- Peripheral data input from slave
+  );
 end peripheral_bfm_master_bb;
 
 architecture rtl of peripheral_bfm_master_bb is
 begin
+  process (mclk, puc_rst)
+  begin
+    if puc_rst = '1' then
+      per_addr <= (others => '0');
+      per_din  <= (others => '0');
+      per_en   <= '0';
+      per_we   <= (others => '0');
+    elsif rising_edge(mclk) then
+      null;
+    end if;
+  end process;
 end rtl;

@@ -11,7 +11,7 @@
 --                                                                            --
 --              MPSoC-SPRAM Verification Template                             --
 --              Osvvm BFM Testbench                                           --
---              openMSP430 BackBone Bus Interface                             --
+--              BackBone Bus Interface                                        --
 --                                                                            --
 --------------------------------------------------------------------------------
 -- Copyright (c) 2022-2025 by the author(s)
@@ -134,6 +134,9 @@ begin
     bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"00EF", "01");
     mark_bus_bin(cov, COV_BIN_PART_WRITE);
     bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"12EF");
+    bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"BE00", "10");
+    mark_bus_bin(cov, COV_BIN_PART_WRITE);
+    bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"BEEF");
     mark_bus_bin(cov, COV_BIN_READBACK);
     bb_read ("00000000010000", x"0000");
     mark_bus_bin(cov, COV_BIN_CORNER);

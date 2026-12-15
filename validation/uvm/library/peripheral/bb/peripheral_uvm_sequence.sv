@@ -11,7 +11,7 @@
 //                                                                            //
 //              MPSoC-SPRAM Verification Template                             //
 //              UVM PERIPHERAL Sequence Class                                 //
-//              openMSP430 BackBone Bus Interface                             //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -53,7 +53,7 @@ class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_ite
       start_item(wr_item);
       if (!wr_item.randomize()) `uvm_fatal(get_type_name(), "Randomization failed")
       wr_item.is_write = 1'b1;
-      wr_item.strb     = (i == 0) ? 2'b11 : ((i == 1) ? 2'b01 : 2'b11);
+      wr_item.strb     = (i == 0) ? 2'b11 : ((i == 1) ? 2'b01 : ((i == 2) ? 2'b10 : 2'b11));
       finish_item(wr_item);
 
       rd_item = peripheral_uvm_sequence_item::type_id::create("rd_item");

@@ -14,7 +14,7 @@
 //              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
-// Copyright (c) 2015-2016 by the author(s)
+// Copyright (c) 2015-2025 by the author(s)
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, are permitted provided that the following conditions
@@ -30,7 +30,7 @@
 //
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
 // AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO THE
-// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+// IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE
 // ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
 // LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY,
 // OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
@@ -46,38 +46,53 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_spram_generic_bb #(
-  parameter AW       = 6,   // Address bus
-  parameter DW       = 16,  // Data bus
-  parameter MEM_SIZE = 256  // Memory size in bytes
+  parameter AW       = 7,                                 // Word address width ($clog2(MEM_SIZE/2))
+  parameter DW       = peripheral_bb_pkg::BB_DATA_WIDTH,  // Data bus width (16-bit)
+  parameter MEM_SIZE = 256                                // Memory size in bytes
 ) (
-  input           clk,
-  input  [   1:0] we,
-  input  [DW-1:0] din,
-  input  [AW-1:0] waddr,
-  input  [AW-1:0] raddr,
-  output [DW-1:0] dout
+  input                                      clk,
+  input                                      puc_rst,
+  input  [peripheral_bb_pkg::BB_WE_WIDTH-1:0] we,
+  input  [                            DW-1:0] din,
+  input  [                            AW-1:0] waddr,
+  input  [                            AW-1:0] raddr,
+  output [                            DW-1:0] dout
 );
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Constants
+  //////////////////////////////////////////////////////////////////////////////
+
+  localparam MEM_WORDS = MEM_SIZE / 2;
 
   //////////////////////////////////////////////////////////////////////////////
   // Variables
   //////////////////////////////////////////////////////////////////////////////
 
-  reg [DW-1:0] mem[0:(MEM_SIZE/2)-1];
+  reg [DW-1:0] mem[0:MEM_WORDS-1];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  always @(posedge clk) begin
-    if (waddr < (MEM_SIZE / 2)) begin
-      if (we[0]) begin
-        mem[waddr][DW/2-1:0] <= din[DW/2-1:0];
-      end
-      if (we[1]) begin
-        mem[waddr][DW-1:DW/2] <= din[DW-1:DW/2];
+  genvar i;
+  generate
+    for (i = 0; i < MEM_WORDS; i = i + 1) begin : gen_mem
+      always @(posedge clk or posedge puc_rst) begin
+        if (puc_rst) begin
+          mem[i] <= {DW{1'b0}};
+        end else if (waddr == i[AW-1:0]) begin
+          if (we[0]) begin
+            mem[i][DW/2-1:0] <= din[DW/2-1:0];
+          end
+          if (we[1]) begin
+            mem[i][DW-1:DW/2] <= din[DW-1:DW/2];
+          end
+        end
       end
     end
-  end
+  endgenerate
 
-  assign dout = mem[raddr];
+  assign dout = ({1'b0, raddr} < MEM_WORDS[AW:0]) ? mem[raddr] : {DW{1'b0}};
+
 endmodule  // peripheral_spram_generic_bb
