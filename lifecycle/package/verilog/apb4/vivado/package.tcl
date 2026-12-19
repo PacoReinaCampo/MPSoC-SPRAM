@@ -42,32 +42,89 @@
 ##                                                                               ##
 ###################################################################################
 
-# Package the AXI4 slave and its RTL sources.
-set ip_dir [file normalize ../ip]
+# Package the APB4 peripheral and its RTL sources.
+set script_dir [file dirname [file normalize [info script]]]
+set ip_dir [file normalize $script_dir/../ip]
+set rtl_dir [file normalize $script_dir/../../../../../rtl]
+
+set sources [list \
+  $rtl_dir/verilog/code/pkg/peripheral/apb4/peripheral_apb4_pkg.sv \
+  $rtl_dir/verilog/code/peripheral/apb4/peripheral_spram_generic_apb4.sv \
+  $rtl_dir/verilog/code/peripheral/apb4/peripheral_spram_apb4.sv]
+
 file mkdir $ip_dir/src
-set top peripheral_spram_axi4_verilog
+set top peripheral_spram_apb4_verilog
 
 create_project -in_memory -part xc7z020clg484-1
 set_property target_language Verilog [current_project]
+set_property ip_repo_paths [list $ip_dir/interfaces] [current_project]
+update_ip_catalog
 
 foreach source_file $sources {
   file copy -force $source_file $ip_dir/src
   add_files -norecurse $ip_dir/src/[file tail $source_file]
 }
-add_files -norecurse $ip_dir/src/peripheral_spram_axi4_verilog.v
+add_files -norecurse $ip_dir/src/$top.v
 set_property top $top [current_fileset]
 update_compile_order -fileset sources_1
 
 ipx::package_project -root_dir $ip_dir -vendor queenfield.tech -library peripheral -taxonomy /UserIP -force_update_compile_order -force
 set core [ipx::current_core]
 set_property name $top $core
-set_property display_name {MPSoC SPRAM AXI4 (Verilog)} $core
-set_property description {8 KiB single-port RAM with a 64-bit AXI4 slave interface and byte enables} $core
+set_property display_name {MPSoC SPRAM APB4 (Verilog)} $core
+set_property description {SPRAM with APB4 interfaces} $core
 
-# The memory supports narrow transfers and byte enables.
-set bus [ipx::get_bus_interfaces s_axi -of_objects $core]
-set_property value AXI4 [ipx::add_bus_parameter PROTOCOL $bus]
-set_property value 1 [ipx::add_bus_parameter SUPPORTS_NARROW_BURST $bus]
+# Replace inferred interfaces with the exact port maps of this configuration.
+foreach item [ipx::get_bus_interfaces -of_objects $core] {
+  ipx::remove_bus_interface [get_property name $item] $core
+}
+foreach item [ipx::get_memory_maps -of_objects $core] {
+  ipx::remove_memory_map [get_property name $item] $core
+}
+foreach item [ipx::get_address_spaces -of_objects $core] {
+  ipx::remove_address_space [get_property name $item] $core
+}
+
+foreach name {s_apb4} {
+  set bus [ipx::add_bus_interface $name $core]
+  set_property bus_type_vlnv xilinx.com:interface:apb:1.0 $bus
+  set_property abstraction_type_vlnv queenfield.tech:interface:apb4_rtl:1.0 $bus
+  set_property interface_mode slave $bus
+  foreach {logical physical} {
+    PADDR           paddr
+    PSEL            psel
+    PENABLE         penable
+    PWRITE          pwrite
+    PWDATA          pwdata
+    PSTRB           pstrb
+    PRDATA          prdata
+    PREADY          pready
+    PSLVERR         pslverr
+  } {
+    set_property physical_name ${name}_$physical [ipx::add_port_map $logical $bus]
+  }
+  set map [ipx::add_memory_map $name $core]
+  set_property slave_memory_map_ref $name $bus
+  set block [ipx::add_address_block reg0 $map]
+  set_property base_address 0 $block
+  set_property width 32 $block
+  set_property range 4096 $block
+}
+
+set reset [ipx::add_bus_interface PRESETn $core]
+set_property bus_type_vlnv xilinx.com:signal:reset:1.0 $reset
+set_property abstraction_type_vlnv xilinx.com:signal:reset_rtl:1.0 $reset
+set_property interface_mode slave $reset
+set_property physical_name PRESETn [ipx::add_port_map RST $reset]
+set_property value ACTIVE_LOW [ipx::add_bus_parameter POLARITY $reset]
+
+set clock [ipx::add_bus_interface PCLK $core]
+set_property bus_type_vlnv xilinx.com:signal:clock:1.0 $clock
+set_property abstraction_type_vlnv xilinx.com:signal:clock_rtl:1.0 $clock
+set_property interface_mode slave $clock
+set_property physical_name PCLK [ipx::add_port_map CLK $clock]
+set_property value s_apb4 [ipx::add_bus_parameter ASSOCIATED_BUSIF $clock]
+set_property value PRESETn [ipx::add_bus_parameter ASSOCIATED_RESET $clock]
 
 ipx::create_xgui_files $core
 ipx::update_checksums $core

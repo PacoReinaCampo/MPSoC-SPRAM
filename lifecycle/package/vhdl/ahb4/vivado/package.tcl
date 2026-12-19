@@ -42,13 +42,22 @@
 ##                                                                               ##
 ###################################################################################
 
-# Package the BB peripheral and its RTL sources.
-set ip_dir [file normalize ../ip]
+# Package the AHB4 peripheral and its RTL sources.
+set script_dir [file dirname [file normalize [info script]]]
+set ip_dir [file normalize $script_dir/../ip]
+set rtl_dir [file normalize $script_dir/../../../../../rtl]
+
+set sources [list \
+  $rtl_dir/vhdl/code/pkg/core/vhdl_pkg.vhd \
+  $rtl_dir/vhdl/code/pkg/peripheral/ahb4/peripheral_ahb4_pkg.vhd \
+  $rtl_dir/vhdl/code/peripheral/ahb4/peripheral_spram_generic_ahb4.vhd \
+  $rtl_dir/vhdl/code/peripheral/ahb4/peripheral_spram_ahb4.vhd]
+
 file mkdir $ip_dir/src
-set top peripheral_spram_bb_verilog
+set top peripheral_spram_ahb4_vhdl
 
 create_project -in_memory -part xc7z020clg484-1
-set_property target_language Verilog [current_project]
+set_property target_language VHDL [current_project]
 set_property ip_repo_paths [list $ip_dir/interfaces] [current_project]
 update_ip_catalog
 
@@ -56,15 +65,17 @@ foreach source_file $sources {
   file copy -force $source_file $ip_dir/src
   add_files -norecurse $ip_dir/src/[file tail $source_file]
 }
-add_files -norecurse $ip_dir/src/$top.v
+add_files -norecurse $ip_dir/src/$top.vhd
+set_property file_type {VHDL 2008} [get_files *.vhd]
+set_property file_type VHDL [get_files $top.vhd]
 set_property top $top [current_fileset]
 update_compile_order -fileset sources_1
 
 ipx::package_project -root_dir $ip_dir -vendor queenfield.tech -library peripheral -taxonomy /UserIP -force_update_compile_order -force
 set core [ipx::current_core]
 set_property name $top $core
-set_property display_name {MPSoC SPRAM BB (Verilog)} $core
-set_property description {SPRAM with BB interfaces} $core
+set_property display_name {MPSoC SPRAM AHB4 (VHDL)} $core
+set_property description {SPRAM with AHB4 interfaces} $core
 
 # Replace inferred interfaces with the exact port maps of this configuration.
 foreach item [ipx::get_bus_interfaces -of_objects $core] {
@@ -77,36 +88,53 @@ foreach item [ipx::get_address_spaces -of_objects $core] {
   ipx::remove_address_space [get_property name $item] $core
 }
 
-foreach name {s_bb} {
+foreach name {s_ahb4} {
   set bus [ipx::add_bus_interface $name $core]
-  set_property bus_type_vlnv queenfield.tech:interface:bb:1.0 $bus
-  set_property abstraction_type_vlnv queenfield.tech:interface:bb_rtl:1.0 $bus
+  set_property bus_type_vlnv queenfield.tech:interface:ahb4_64:1.0 $bus
+  set_property abstraction_type_vlnv queenfield.tech:interface:ahb4_64_rtl:1.0 $bus
   set_property interface_mode slave $bus
   foreach {logical physical} {
-    DOUT            dout
-    ADDR            addr
-    DIN             din
-    EN              en
-    WE              we
+    HSEL            hsel
+    HADDR           haddr
+    HWDATA          hwdata
+    HRDATA          hrdata
+    HWRITE          hwrite
+    HSIZE           hsize
+    HBURST          hburst
+    HPROT           hprot
+    HTRANS          htrans
+    HMASTLOCK       hmastlock
+    HREADY          hready
+    HREADYOUT       hreadyout
+    HRESP           hresp
   } {
     set_property physical_name ${name}_$physical [ipx::add_port_map $logical $bus]
   }
 }
 
-set reset [ipx::add_bus_interface puc_rst $core]
+set reset [ipx::add_bus_interface HRESETn $core]
 set_property bus_type_vlnv xilinx.com:signal:reset:1.0 $reset
 set_property abstraction_type_vlnv xilinx.com:signal:reset_rtl:1.0 $reset
 set_property interface_mode slave $reset
-set_property physical_name puc_rst [ipx::add_port_map RST $reset]
-set_property value ACTIVE_HIGH [ipx::add_bus_parameter POLARITY $reset]
+set_property physical_name HRESETn [ipx::add_port_map RST $reset]
+set_property value ACTIVE_LOW [ipx::add_bus_parameter POLARITY $reset]
 
-set clock [ipx::add_bus_interface mclk $core]
+set clock [ipx::add_bus_interface HCLK $core]
 set_property bus_type_vlnv xilinx.com:signal:clock:1.0 $clock
 set_property abstraction_type_vlnv xilinx.com:signal:clock_rtl:1.0 $clock
 set_property interface_mode slave $clock
-set_property physical_name mclk [ipx::add_port_map CLK $clock]
-set_property value s_bb [ipx::add_bus_parameter ASSOCIATED_BUSIF $clock]
-set_property value puc_rst [ipx::add_bus_parameter ASSOCIATED_RESET $clock]
+set_property physical_name HCLK [ipx::add_port_map CLK $clock]
+set_property value s_ahb4 [ipx::add_bus_parameter ASSOCIATED_BUSIF $clock]
+set_property value HRESETn [ipx::add_bus_parameter ASSOCIATED_RESET $clock]
+
+# The wrapper and its dependencies use VHDL-2008.
+foreach group [ipx::get_file_groups -of_objects $core] {
+  foreach file [ipx::get_files -of_objects $group] {
+    if {[file tail [get_property name $file]] eq "$top.vhd"} {
+      set_property type vhdlSource-2008 $file
+    }
+  }
+}
 
 ipx::create_xgui_files $core
 ipx::update_checksums $core
