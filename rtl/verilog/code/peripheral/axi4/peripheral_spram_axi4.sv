@@ -11,7 +11,7 @@
 //                                                                            //
 //              MPSoC-RISCV CPU                                               //
 //              Single Port SRAM                                              //
-//              AMBA4 AXI-Lite Bus Interface                                  //
+//              AMBA4 AXI4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2018-2019 by the author(s)
@@ -140,11 +140,6 @@ module peripheral_spram_axi4 #(
   logic [AXI_ADDR_WIDTH-1:0] req_addr_d, req_addr_q;
   logic [               7:0] cnt_d, cnt_q;
 
-  logic [AXI_ADDR_WIDTH-1:0] aligned_address;
-  logic [AXI_ADDR_WIDTH-1:0] wrap_boundary;
-  logic [AXI_ADDR_WIDTH-1:0] upper_wrap_boundary;
-  logic [AXI_ADDR_WIDTH-1:0] cons_addr;
-
   logic                        req_int;
   logic                        we_int;
   logic [AXI_DATA_WIDTH/8-1:0] be_int;
@@ -156,24 +151,26 @@ module peripheral_spram_axi4 #(
   // Functions
   //////////////////////////////////////////////////////////////////////////////
 
-  function automatic logic [AXI_ADDR_WIDTH-1:0] get_wrap_boundary(
-    input logic [AXI_ADDR_WIDTH-1:0] unaligned_address,
-    input logic [               7:0] len
+  function automatic logic [AXI_ADDR_WIDTH-1:0] next_address(
+    input logic [AXI_ADDR_WIDTH-1:0] addr,
+    input logic [               7:0] len,
+    input logic [               2:0] size,
+    input axi_burst_t                burst
   );
-    logic [AXI_ADDR_WIDTH-1:0] warp_address;
-    warp_address = '0;
-    // for wrapping transfers ax_len can only be of size 1, 3, 7 or 15
-    if (len == 8'd1) begin
-      warp_address[AXI_ADDR_WIDTH-1:1+LOG_NR_BYTES] = unaligned_address[AXI_ADDR_WIDTH-1:1+LOG_NR_BYTES];
-    end else if (len == 8'd3) begin
-      warp_address[AXI_ADDR_WIDTH-1:2+LOG_NR_BYTES] = unaligned_address[AXI_ADDR_WIDTH-1:2+LOG_NR_BYTES];
-    end else if (len == 8'd7) begin
-      warp_address[AXI_ADDR_WIDTH-1:3+LOG_NR_BYTES] = unaligned_address[AXI_ADDR_WIDTH-1:3+LOG_NR_BYTES];
-    end else if (len == 8'd15) begin
-      warp_address[AXI_ADDR_WIDTH-1:4+LOG_NR_BYTES] = unaligned_address[AXI_ADDR_WIDTH-1:4+LOG_NR_BYTES];
-    end
+    logic [AXI_ADDR_WIDTH-1:0] step;
+    logic [AXI_ADDR_WIDTH-1:0] mask;
+    logic [AXI_ADDR_WIDTH-1:0] next_addr;
 
-    return warp_address;
+    // Align the next beat to the transfer size, not the bus width.
+    step      = 1 << size;
+    next_addr = (addr & ~(step - 1'b1)) + step;
+    // For aligned WRAP transfers, only the bits selected by AxLEN change.
+    mask      = len << size;
+    case (burst)
+      FIXED:   next_address = addr;
+      WRAP:    next_address = (addr & ~mask) | (next_addr & mask);
+      default: next_address = next_addr;
+    endcase
   endfunction
 
   //////////////////////////////////////////////////////////////////////////////
@@ -181,14 +178,6 @@ module peripheral_spram_axi4 #(
   //////////////////////////////////////////////////////////////////////////////
 
   always_comb begin
-    // address generation
-    aligned_address     = {ax_req_q.addr[AXI_ADDR_WIDTH-1:LOG_NR_BYTES], {LOG_NR_BYTES{1'b0}}};
-    wrap_boundary       = get_wrap_boundary(ax_req_q.addr, ax_req_q.len);
-    // this will overflow
-    upper_wrap_boundary = wrap_boundary + ((ax_req_q.len + 1) << LOG_NR_BYTES);
-    // calculate consecutive address
-    cons_addr           = aligned_address + (cnt_q << LOG_NR_BYTES);
-
     // Transaction attributes
     // default assignments
     state_d             = state_q;
@@ -241,6 +230,7 @@ module peripheral_spram_axi4 #(
           axi_aw_ready = 1'b1;
           axi_w_ready  = 1'b1;
           addr_int     = axi_aw_addr;
+          req_addr_d   = axi_aw_addr;
           // sample ax
           ax_req_d     = {axi_aw_id, axi_aw_addr, axi_aw_len, axi_aw_size, axi_aw_burst};
           // we've got our first w_valid so start the write process
@@ -281,24 +271,7 @@ module peripheral_spram_axi4 #(
 
         // check that the master is ready, the slave must not wait on this
         if (axi_r_ready) begin
-          // Next address generation
-          // handle the correct burst type
-          case (ax_req_q.burst)
-            FIXED, INCR: addr_int = cons_addr;
-            WRAP: begin
-              // check if the address reached wrap boundary
-              if (cons_addr == upper_wrap_boundary) begin
-                addr_int = wrap_boundary;
-                // address wrapped beyond boundary
-              end else if (cons_addr > upper_wrap_boundary) begin
-                addr_int = ax_req_q.addr + ((cnt_q - ax_req_q.len) << LOG_NR_BYTES);
-                // we are still in the incremental regime
-              end else begin
-                addr_int = cons_addr;
-              end
-            end
-            default: addr_int = cons_addr;
-          endcase
+          addr_int = next_address(req_addr_q, ax_req_q.len, ax_req_q.size, ax_req_q.burst);
           // we need to change the address here for the upcoming request
           // we sent the last byte -> go back to idle
           if (axi_r_last) begin
@@ -321,24 +294,7 @@ module peripheral_spram_axi4 #(
         if (axi_w_valid) begin
           req_int = 1'b1;
           we_int  = 1'b1;
-          // Next address generation
-          // handle the correct burst type
-          case (ax_req_q.burst)
-            FIXED, INCR: addr_int = cons_addr;
-            WRAP: begin
-              // check if the address reached wrap boundary
-              if (cons_addr == upper_wrap_boundary) begin
-                addr_int = wrap_boundary;
-                // address wrapped beyond boundary
-              end else if (cons_addr > upper_wrap_boundary) begin
-                addr_int = ax_req_q.addr + ((cnt_q - ax_req_q.len) << LOG_NR_BYTES);
-                // we are still in the incremental regime
-              end else begin
-                addr_int = cons_addr;
-              end
-            end
-            default: addr_int = cons_addr;
-          endcase
+          addr_int = next_address(req_addr_q, ax_req_q.len, ax_req_q.size, ax_req_q.burst);
           // save the request address for the next cycle
           req_addr_d = addr_int;
           // increment beat counter

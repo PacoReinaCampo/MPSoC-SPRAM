@@ -9,7 +9,7 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              MPSoC-SPRAM CPU                                                  ##
+##              MPSoC-SPRAM CPU                                                   ##
 ##              Synthesis Test Makefile                                          ##
 ##                                                                               ##
 ###################################################################################
@@ -42,10 +42,20 @@
 ##                                                                               ##
 ###################################################################################
 
+SV2V ?= sv2v
+export PATH := $(PATH):$(HOME)/.local/bin
+
+SOURCES = ../../../../rtl/verilog/code/pkg/peripheral/bb/peripheral_bb_pkg.sv \
+          ../../../../rtl/verilog/code/peripheral/bb/peripheral_spram_generic_bb.sv \
+          ../../../../rtl/verilog/code/peripheral/bb/peripheral_spram_bb.sv
+
+.PHONY: all synthesize clean
+
 all: synthesize
 
 synthesize:
+	$(SV2V) -DSYNTHESIS --top=peripheral_spram_bb $(SOURCES) > system.v
 	yosys -s system.ys
 
 clean:
-	rm -rf *.edif
+	rm -f system.v peripheral_spram_bb.edif abc.history

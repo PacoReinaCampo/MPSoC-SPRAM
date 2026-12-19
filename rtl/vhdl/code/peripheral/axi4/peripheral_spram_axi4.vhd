@@ -11,7 +11,7 @@
 --                                                                            --
 --              MPSoC-RISCV CPU                                               --
 --              Single Port SRAM                                              --
---              AMBA4 AXI-Lite Bus Interface                                  --
+--              AMBA4 AXI4 Bus Interface                                      --
 --                                                                            --
 --------------------------------------------------------------------------------
 
@@ -192,26 +192,27 @@ architecture rtl of peripheral_spram_axi4 is
   -- Functions
   ------------------------------------------------------------------------------
 
-  function get_wrap_boundary (
-    unaligned_address : std_logic_vector(AXI_ADDR_WIDTH-1 downto 0);
-    len               : std_logic_vector(7 downto 0)
+  function next_address (
+    addr  : std_logic_vector(AXI_ADDR_WIDTH-1 downto 0);
+    len   : std_logic_vector(7 downto 0);
+    size  : std_logic_vector(2 downto 0);
+    burst : axi_burst_t
     ) return std_logic_vector is
-    variable warp_address : std_logic_vector(AXI_ADDR_WIDTH-1 downto 0);
+    variable step      : unsigned(AXI_ADDR_WIDTH-1 downto 0);
+    variable mask      : unsigned(AXI_ADDR_WIDTH-1 downto 0);
+    variable next_addr : unsigned(AXI_ADDR_WIDTH-1 downto 0);
   begin
-    warp_address := (others => '0');
-    -- for wrapping transfers ax_len can only be of size 1, 3, 7 or 15
-    if (len = X"01") then
-      warp_address(AXI_ADDR_WIDTH-1 downto 1+LOG_NR_BYTES) := unaligned_address(AXI_ADDR_WIDTH-1 downto 1+LOG_NR_BYTES);
-    elsif (len = X"03") then
-      warp_address(AXI_ADDR_WIDTH-1 downto 2+LOG_NR_BYTES) := unaligned_address(AXI_ADDR_WIDTH-1 downto 2+LOG_NR_BYTES);
-    elsif (len = X"07") then
-      warp_address(AXI_ADDR_WIDTH-1 downto 3+LOG_NR_BYTES) := unaligned_address(AXI_ADDR_WIDTH-1 downto 3+LOG_NR_BYTES);
-    elsif (len = X"0F") then
-      warp_address(AXI_ADDR_WIDTH-1 downto 4+LOG_NR_BYTES) := unaligned_address(AXI_ADDR_WIDTH-1 downto 4+LOG_NR_BYTES);
-    end if;
-
-    return warp_address;
-  end get_wrap_boundary;
+    -- Align the next beat to the transfer size, not the bus width.
+    step      := shift_left(to_unsigned(1, AXI_ADDR_WIDTH), to_integer(unsigned(size)));
+    next_addr := (unsigned(addr) and not (step - 1)) + step;
+    -- For aligned WRAP transfers, only the bits selected by AxLEN change.
+    mask      := shift_left(resize(unsigned(len), AXI_ADDR_WIDTH), to_integer(unsigned(size)));
+    case burst is
+      when FIXED  => return addr;
+      when WRAP   => return std_logic_vector((unsigned(addr) and not mask) or (next_addr and mask));
+      when others => return std_logic_vector(next_addr);
+    end case;
+  end next_address;
 
 begin
   ------------------------------------------------------------------------------
@@ -219,22 +220,9 @@ begin
   ------------------------------------------------------------------------------
 
   processing_0 : process (all)
-    variable v_aligned_address     : std_logic_vector(AXI_ADDR_WIDTH-1 downto 0);
-    variable v_wrap_boundary       : std_logic_vector(AXI_ADDR_WIDTH-1 downto 0);
-    variable v_upper_wrap_boundary : std_logic_vector(AXI_ADDR_WIDTH-1 downto 0);
-    variable v_cons_addr           : std_logic_vector(AXI_ADDR_WIDTH-1 downto 0);
     variable v_addr_int            : std_logic_vector(AXI_ADDR_WIDTH-1 downto 0);
     variable v_axi_r_last          : std_logic;
   begin
-    -- address generation
-    v_aligned_address := (others => '0');
-    v_aligned_address(AXI_ADDR_WIDTH-1 downto LOG_NR_BYTES) := ax_req_q.addr(AXI_ADDR_WIDTH-1 downto LOG_NR_BYTES);
-    v_wrap_boundary       := get_wrap_boundary(ax_req_q.addr, ax_req_q.len);
-    -- this will overflow
-    v_upper_wrap_boundary := std_logic_vector(unsigned(v_wrap_boundary) + shift_left(resize(unsigned('0' & ax_req_q.len) + 1, AXI_ADDR_WIDTH), LOG_NR_BYTES));
-    -- calculate consecutive address
-    v_cons_addr           := std_logic_vector(unsigned(v_aligned_address) + shift_left(resize(unsigned(cnt_q), AXI_ADDR_WIDTH), LOG_NR_BYTES));
-
     -- Transaction attributes
     -- default assignments
     state_d      <= state_q;
@@ -291,6 +279,7 @@ begin
           axi_aw_ready   <= '1';
           axi_w_ready    <= '1';
           v_addr_int     := axi_aw_addr;
+          req_addr_d     <= axi_aw_addr;
           -- sample ax
           ax_req_d.id    <= axi_aw_id;
           ax_req_d.addr  <= axi_aw_addr;
@@ -341,25 +330,7 @@ begin
 
         -- check that the master is ready, the slave must not wait on this
         if (axi_r_ready = '1') then
-          -- Next address generation
-          -- handle the correct burst type
-          case (ax_req_q.burst) is
-            when FIXED | INCR =>
-              v_addr_int := v_cons_addr;
-            when WRAP =>
-              -- check if the address reached wrap boundary
-              if (unsigned(v_cons_addr) = unsigned(v_upper_wrap_boundary)) then
-                v_addr_int := v_wrap_boundary;
-              -- address wrapped beyond boundary
-              elsif (unsigned(v_cons_addr) > unsigned(v_upper_wrap_boundary)) then
-                v_addr_int := std_logic_vector(unsigned(ax_req_q.addr) + shift_left(resize(unsigned(cnt_q) - unsigned(ax_req_q.len), AXI_ADDR_WIDTH), LOG_NR_BYTES));
-              else
-                -- we are still in the incremental regime
-                v_addr_int := v_cons_addr;
-              end if;
-            when others =>
-              v_addr_int := v_cons_addr;
-          end case;
+          v_addr_int := next_address(req_addr_q, ax_req_q.len, ax_req_q.size, ax_req_q.burst);
           -- we need to change the address here for the upcoming request
           -- we sent the last byte -> go back to idle
           if (v_axi_r_last = '1') then
@@ -381,25 +352,7 @@ begin
         if (axi_w_valid = '1') then
           req_int <= '1';
           we_int  <= '1';
-          -- Next address generation
-          -- handle the correct burst type
-          case (ax_req_q.burst) is
-            when FIXED | INCR =>
-              v_addr_int := v_cons_addr;
-            when WRAP =>
-              -- check if the address reached wrap boundary
-              if (unsigned(v_cons_addr) = unsigned(v_upper_wrap_boundary)) then
-                v_addr_int := v_wrap_boundary;
-              -- address wrapped beyond boundary
-              elsif (unsigned(v_cons_addr) > unsigned(v_upper_wrap_boundary)) then
-                v_addr_int := std_logic_vector(unsigned(ax_req_q.addr) + shift_left(resize(unsigned(cnt_q) - unsigned(ax_req_q.len), AXI_ADDR_WIDTH), LOG_NR_BYTES));
-              else
-                -- we are still in the incremental regime
-                v_addr_int := v_cons_addr;
-              end if;
-            when others =>
-              v_addr_int := v_cons_addr;
-          end case;
+          v_addr_int := next_address(req_addr_q, ax_req_q.len, ax_req_q.size, ax_req_q.burst);
           -- save the request address for the next cycle
           req_addr_d <= v_addr_int;
           -- increment beat counter

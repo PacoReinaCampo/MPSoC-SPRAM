@@ -9,7 +9,7 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              MPSoC-SPRAM CPU                                                  ##
+##              MPSoC-SPRAM CPU                                                   ##
 ##              Synthesis Test Makefile                                          ##
 ##                                                                               ##
 ###################################################################################
@@ -42,20 +42,26 @@
 ##                                                                               ##
 ###################################################################################
 
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/code/peripheral/axi4/peripheral_spram_axi4.vhd
+set sources [list \
+  ../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd \
+  ../../../../rtl/vhdl/code/peripheral/axi4/peripheral_spram_generic_axi4.vhd \
+  ../../../../rtl/vhdl/code/peripheral/axi4/peripheral_spram_axi4.vhd]
 
-read_vhdl -vhdl2008 peripheral_spram_synthesis.vhd
-
+read_vhdl -vhdl2008 $sources
+read_vhdl -vhdl2008 ../ip/src/peripheral_spram_axi4_vhdl.vhd
 read_xdc system.xdc
 
-synth_design -part xc7z020-clg484-1 -top peripheral_spram_synthesis
+synth_design -part xc7z020clg484-1 -mode out_of_context -top peripheral_spram_axi4_vhdl
 
 opt_design
 place_design
 route_design
 
-report_utilization
-report_timing
+report_utilization -file utilization.rpt
+report_timing_summary -file timing.rpt
 
 write_edif -force system.edif
-write_bitstream -force system.bit
+write_checkpoint -force system.dcp
+
+close_project
+source package.tcl

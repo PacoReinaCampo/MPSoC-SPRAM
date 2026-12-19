@@ -9,7 +9,7 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              MPSoC-SPRAM CPU                                                  ##
+##              MPSoC-SPRAM CPU                                                   ##
 ##              Synthesis Test Makefile                                          ##
 ##                                                                               ##
 ###################################################################################
@@ -42,24 +42,25 @@
 ##                                                                               ##
 ###################################################################################
 
-read_verilog -sv ../../../../rtl/verilog/code/pkg/peripheral/tl/peripheral_biu_pkg.sv
+set sources [list \
+  ../../../../rtl/verilog/code/pkg/peripheral/tl/peripheral_tl_pkg.sv \
+  ../../../../rtl/verilog/code/peripheral/tl/peripheral_spram_generic_tl.sv \
+  ../../../../rtl/verilog/code/peripheral/tl/peripheral_spram_tl.sv]
 
-read_verilog -sv ../../../../rtl/verilog/code/peripheral/tl/peripheral_spram_1r1w.sv
-read_verilog -sv ../../../../rtl/verilog/code/peripheral/tl/peripheral_spram_1r1w_generic.sv
-read_verilog -sv ../../../../rtl/verilog/code/peripheral/tl/peripheral_spram_tl.sv
-
-read_verilog -sv peripheral_spram_synthesis.sv
-
+read_verilog -sv $sources
 read_xdc system.xdc
 
-synth_design -part xc7z020-clg484-1 -top peripheral_spram_synthesis
+synth_design -part xc7z020clg484-1 -mode out_of_context -top peripheral_spram_tl
 
 opt_design
 place_design
 route_design
 
-report_utilization
-report_timing
+report_utilization -file utilization.rpt
+report_timing_summary -file timing.rpt
 
 write_edif -force system.edif
-write_bitstream -force system.bit
+write_checkpoint -force system.dcp
+
+close_project
+source package.tcl
