@@ -38,20 +38,17 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Reset the bus and run the transaction sequence.
 module peripheral_test (
+  // Interface instance shared with the agent.
   peripheral_design_if vif
 );
+  // Own the agent and scoreboard for this test.
   peripheral_environment environment;
 
-  initial begin
-    environment = new(vif);
-    apply_reset();
-    environment.agent.generator.count = 8;
-    environment.run();
-  end
-
+  // Drive idle values and release reset after three falling clock edges.
   task apply_reset();
-    vif.hresetn   = 1'b0;
+    vif.hreset_n  = 1'b0;
     vif.hsel      = 1'b0;
     vif.haddr     = 32'h0;
     vif.htrans    = HTRANS_IDLE;
@@ -63,7 +60,15 @@ module peripheral_test (
     vif.hwdata    = 32'h0;
     vif.hready    = 1'b1;
     repeat (3) @(negedge vif.hclk);
-    vif.hresetn   = 1'b1;
+    vif.hreset_n = 1'b1;
     @(negedge vif.hclk);
   endtask
+
+  // Release reset before starting the generator and checks.
+  initial begin : p_run_test
+    environment = new(vif);
+    apply_reset();
+    environment.agent.generator.count = 8;
+    environment.run();
+  end
 endmodule

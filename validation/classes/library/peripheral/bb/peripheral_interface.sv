@@ -38,9 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Backbone signals shared by the driver, monitor and device under test.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic mclk
 );
+
+  // Reset, request fields and response signals.
   logic                     puc_rst;
   logic [BB_ADDR_WIDTH-1:0] per_addr;
   logic [BB_DATA_WIDTH-1:0] per_din;

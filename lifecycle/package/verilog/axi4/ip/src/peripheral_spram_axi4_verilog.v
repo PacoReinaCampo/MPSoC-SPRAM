@@ -38,10 +38,11 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the fixed-width Vivado IP pins to the AXI4 RAM controller.
 module peripheral_spram_axi4_verilog (
   // Global Signals
-  input  wire        s_axi_aclk,
-  input  wire        s_axi_aresetn,
+  input wire s_axi_aclk,
+  input wire s_axi_aresetn,
 
   // Write Address Channel
   input  wire [ 9:0] s_axi_awid,
@@ -67,11 +68,11 @@ module peripheral_spram_axi4_verilog (
   output wire        s_axi_wready,
 
   // Write Response Channel
-  output wire [ 9:0] s_axi_bid,
-  output wire [ 1:0] s_axi_bresp,
-  output wire [ 9:0] s_axi_buser,
-  output wire        s_axi_bvalid,
-  input  wire        s_axi_bready,
+  output wire [9:0] s_axi_bid,
+  output wire [1:0] s_axi_bresp,
+  output wire [9:0] s_axi_buser,
+  output wire       s_axi_bvalid,
+  input  wire       s_axi_bready,
 
   // Read Address Channel
   input  wire [ 9:0] s_axi_arid,
@@ -101,7 +102,7 @@ module peripheral_spram_axi4_verilog (
   // 1024 words of 64 bits in an 8 KiB address window.
   peripheral_spram_axi4 #(
     .AXI_ADDR_WIDTH(13)
-  ) peripheral_spram_axi4_i (
+  ) u_peripheral (
     .clk_i        (s_axi_aclk),
     .rst_ni       (s_axi_aresetn),
     .axi_aw_id    (s_axi_awid),

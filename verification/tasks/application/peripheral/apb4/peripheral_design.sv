@@ -40,36 +40,46 @@
 
 import peripheral_apb4_pkg::*;
 
+// Prepare the APB response in SETUP and commit selected bytes on a completed write.
 module peripheral_design #(
+  // Number of words in the backing array.
   parameter MEM_DEPTH = 64
 ) (
-  input  logic                  pclk,
-  input  logic                  presetn,
+  // Rising-edge clock and active-low asynchronous reset.
+  input logic pclk,
+  input logic preset_n,
 
-  input  logic [PADDR_SIZE-1:0] paddr,
-  input  logic [           2:0] pprot,
-  input  logic                  psel,
-  input  logic                  penable,
-  input  logic                  pwrite,
-  input  logic [PDATA_SIZE-1:0] pwdata,
-  input  logic [PSTRB_SIZE-1:0] pstrb,
+  // Address, access controls and byte strobes from the requester.
+  input logic [PADDR_SIZE-1:0] paddr,
+  input logic [           2:0] pprot,
+  input logic                  psel,
+  input logic                  penable,
+  input logic                  pwrite,
+  input logic [PDATA_SIZE-1:0] pwdata,
+  input logic [PSTRB_SIZE-1:0] pstrb,
 
+  // Completion, read data and error status for the access phase.
   output logic                  pready,
   output logic [PDATA_SIZE-1:0] prdata,
   output logic                  pslverr
 );
 
-  logic [PDATA_SIZE-1:0] memory [0:MEM_DEPTH-1];
+  // Memory clear index and byte lane for masked writes.
+  integer word_index;
+  integer byte_lane;
 
+  // Word array indexed by address bits 7 through 2.
+  logic [PDATA_SIZE-1:0] memory[0:MEM_DEPTH-1];
+
+  // Select a word and reject addresses outside the low 256 bytes.
   wire [5:0] word_idx = paddr[7:2];
   wire       addr_oob = (paddr[PADDR_SIZE-1:8] != '0);
 
-  integer i, b;
-
-  always @(posedge pclk or negedge presetn) begin
-    if (!presetn) begin
-      for (i = 0; i < MEM_DEPTH; i = i + 1) begin
-        memory[i] <= '0;
+  // Clear the array asynchronously and qualify writes with the access handshake.
+  always @(posedge pclk or negedge preset_n) begin : p_access
+    if (!preset_n) begin
+      for (word_index = 0; word_index < MEM_DEPTH; word_index = word_index + 1) begin
+        memory[word_index] <= '0;
       end
       pready  <= 1'b0;
       prdata  <= '0;
@@ -85,9 +95,9 @@ module peripheral_design #(
       end else if (psel && penable && pready) begin
         // ACCESS phase completes on this rising edge
         if (pwrite && !addr_oob) begin
-          for (b = 0; b < PSTRB_SIZE; b = b + 1) begin
-            if (pstrb[b]) begin
-              memory[word_idx][8*b +: 8] <= pwdata[8*b +: 8];
+          for (byte_lane = 0; byte_lane < PSTRB_SIZE; byte_lane = byte_lane + 1) begin
+            if (pstrb[byte_lane]) begin
+              memory[word_idx][8*byte_lane+:8] <= pwdata[8*byte_lane+:8];
             end
           end
         end

@@ -40,15 +40,12 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use ieee.math_real.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use ieee.math_real.all;
 
+-- BackBone interface constants and protocol definitions.
 package peripheral_bb_pkg is
-
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
 
   -- Legacy memory bus parameters
   constant AW          : integer                       := 32;
@@ -59,8 +56,8 @@ package peripheral_bb_pkg is
   constant BB_ADDR_WIDTH : integer                       := 14;
   constant BB_DATA_WIDTH : integer                       := 16;
   constant BB_WE_WIDTH   : integer                       := 2;
-  constant BB_BASE_ADDR  : std_logic_vector(14 downto 0) := "000000110010000"; -- 15'h0190
-  constant BB_BASE_WORD  : std_logic_vector(13 downto 0) := BB_BASE_ADDR(14 downto 1); -- 14'h00C8
+  constant BB_BASE_ADDR  : std_logic_vector(14 downto 0) := "000000110010000";         -- Base byte address 0x0190.
+  constant BB_BASE_WORD  : std_logic_vector(13 downto 0) := BB_BASE_ADDR(14 downto 1); -- Base word index 0x00C8.
   constant BB_DEC_WD     : integer                       := 3;
 
   -- Register word offsets (0..3 -> byte offsets 0x0, 0x2, 0x4, 0x6)
@@ -69,4 +66,4 @@ package peripheral_bb_pkg is
   constant BB_CNTRL3 : std_logic_vector(1 downto 0) := "10";
   constant BB_CNTRL4 : std_logic_vector(1 downto 0) := "11";
 
-end peripheral_bb_pkg;
+end package peripheral_bb_pkg;

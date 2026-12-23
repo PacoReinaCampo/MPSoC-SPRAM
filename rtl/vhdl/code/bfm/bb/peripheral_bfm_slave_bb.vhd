@@ -40,42 +40,53 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_bb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_bb_pkg.all;
 
 -- BackBone Bus 16-bit slave BFM
+
 entity peripheral_bfm_slave_bb is
   generic (
+    -- BackBone interface dimensions and configuration.
     BASE_ADDR : std_logic_vector(14 downto 0) := BB_BASE_ADDR
   );
   port (
-    per_dout : out std_logic_vector(BB_DATA_WIDTH - 1 downto 0);  -- Peripheral data output
-    mclk     : in  std_logic;                                     -- Main system clock
-    per_addr : in  std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);  -- Peripheral address (14-bit word address)
-    per_din  : in  std_logic_vector(BB_DATA_WIDTH - 1 downto 0);  -- Peripheral data input
-    per_en   : in  std_logic;                                     -- Peripheral enable (high active)
-    per_we   : in  std_logic_vector(BB_WE_WIDTH - 1 downto 0);    -- Peripheral write enable (high active, byte strobes)
-    puc_rst  : in  std_logic                                      -- Main system reset (high active)
+    per_dout : out   std_logic_vector(BB_DATA_WIDTH - 1 downto 0); -- Peripheral data output
+    mclk     : in    std_logic;                                    -- Main system clock
+    per_addr : in    std_logic_vector(BB_ADDR_WIDTH - 1 downto 0); -- Peripheral address (14-bit word address)
+    per_din  : in    std_logic_vector(BB_DATA_WIDTH - 1 downto 0); -- Peripheral data input
+    per_en   : in    std_logic;                                    -- Peripheral enable (high active)
+    per_we   : in    std_logic_vector(BB_WE_WIDTH - 1 downto 0);   -- Active-high byte write enables
+    puc_rst  : in    std_logic                                     -- Main system reset (high active)
   );
-end peripheral_bfm_slave_bb;
+end entity peripheral_bfm_slave_bb;
+
+-- Decode the addressed register and apply byte writes.
 
 architecture rtl of peripheral_bfm_slave_bb is
+
+  -- Address selection, relative word offset and byte enables.
   signal reg_sel : std_logic;
   signal reg_wr  : std_logic_vector(BB_WE_WIDTH - 1 downto 0);
   signal reg_rd  : std_logic;
 
+  -- BackBone transaction state and response data.
   signal cntrl1 : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
   signal cntrl2 : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
   signal cntrl3 : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
   signal cntrl4 : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
+
 begin
+
   reg_sel <= '1' when (per_en = '1' and per_addr(BB_ADDR_WIDTH - 1 downto 2) = BASE_ADDR(14 downto 3)) else '0';
   reg_wr  <= per_we when reg_sel = '1' else "00";
   reg_rd  <= '1' when (reg_sel = '1' and per_we = "00") else '0';
 
-  process (mclk, puc_rst)
+  -- Reset the register bank and update selected bytes on the rising edge.
+  p_register_write : process (mclk, puc_rst)
   begin
+
     if puc_rst = '1' then
       cntrl1 <= (others => '0');
       cntrl2 <= (others => '0');
@@ -83,35 +94,58 @@ begin
       cntrl4 <= (others => '0');
     elsif rising_edge(mclk) then
       if reg_sel = '1' then
+
         case per_addr(1 downto 0) is
+
           when BB_CNTRL1 =>
-            if reg_wr(0) = '1' then cntrl1(7 downto 0)  <= per_din(7 downto 0);  end if;
+
+            if reg_wr(0) = '1' then cntrl1(7 downto 0) <= per_din(7 downto 0);  end if;
             if reg_wr(1) = '1' then cntrl1(15 downto 8) <= per_din(15 downto 8); end if;
+
           when BB_CNTRL2 =>
-            if reg_wr(0) = '1' then cntrl2(7 downto 0)  <= per_din(7 downto 0);  end if;
+
+            if reg_wr(0) = '1' then cntrl2(7 downto 0) <= per_din(7 downto 0);  end if;
             if reg_wr(1) = '1' then cntrl2(15 downto 8) <= per_din(15 downto 8); end if;
+
           when BB_CNTRL3 =>
-            if reg_wr(0) = '1' then cntrl3(7 downto 0)  <= per_din(7 downto 0);  end if;
+
+            if reg_wr(0) = '1' then cntrl3(7 downto 0) <= per_din(7 downto 0);  end if;
             if reg_wr(1) = '1' then cntrl3(15 downto 8) <= per_din(15 downto 8); end if;
+
           when others =>
-            if reg_wr(0) = '1' then cntrl4(7 downto 0)  <= per_din(7 downto 0);  end if;
+
+            if reg_wr(0) = '1' then cntrl4(7 downto 0) <= per_din(7 downto 0);  end if;
             if reg_wr(1) = '1' then cntrl4(15 downto 8) <= per_din(15 downto 8); end if;
+
         end case;
+
       end if;
     end if;
-  end process;
 
-  process (reg_rd, per_addr, cntrl1, cntrl2, cntrl3, cntrl4)
+  end process p_register_write;
+
+  -- Return the selected register during reads and zero otherwise.
+  p_read_mux : process (reg_rd, per_addr, cntrl1, cntrl2, cntrl3, cntrl4)
   begin
+
     if reg_rd = '1' then
+
       case per_addr(1 downto 0) is
+
         when BB_CNTRL1 => per_dout <= cntrl1;
+
         when BB_CNTRL2 => per_dout <= cntrl2;
+
         when BB_CNTRL3 => per_dout <= cntrl3;
-        when others    => per_dout <= cntrl4;
+
+        when others => per_dout <= cntrl4;
+
       end case;
+
     else
       per_dout <= (others => '0');
     end if;
-  end process;
-end rtl;
+
+  end process p_read_mux;
+
+end architecture rtl;

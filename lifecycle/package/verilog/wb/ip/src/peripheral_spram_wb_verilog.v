@@ -38,39 +38,41 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the fixed-width Vivado IP pins to the Wishbone RAM controller.
 module peripheral_spram_wb_verilog (
   // Common and peripheral signals
-  input  wire         wb_clk_i,
-  input  wire         wb_rst_i,
+  input wire wb_clk_i,
+  input wire wb_rst_i,
 
   // Wishbone slave interface
-  input  wire [  7:0] s_wb_adr,
-  input  wire [ 31:0] s_wb_dat_mosi,
-  input  wire [  3:0] s_wb_sel,
-  input  wire         s_wb_we,
-  input  wire [  1:0] s_wb_bte,
-  input  wire [  2:0] s_wb_cti,
-  input  wire         s_wb_cyc,
-  input  wire         s_wb_stb,
-  output wire         s_wb_ack,
-  output wire         s_wb_err,
-  output wire [ 31:0] s_wb_dat_miso
+  input  wire [ 7:0] s_wb_adr,
+  input  wire [31:0] s_wb_dat_mosi,
+  input  wire [ 3:0] s_wb_sel,
+  input  wire        s_wb_we,
+  input  wire [ 1:0] s_wb_bte,
+  input  wire [ 2:0] s_wb_cti,
+  input  wire        s_wb_cyc,
+  input  wire        s_wb_stb,
+  output wire        s_wb_ack,
+  output wire        s_wb_err,
+  output wire [31:0] s_wb_dat_miso
 );
 
+  // Connect the packaged bus signals to the memory controller.
   peripheral_spram_wb u_peripheral (
-    .wb_clk_i               (wb_clk_i),
-    .wb_rst_i               (wb_rst_i),
-    .wb_adr_i               (s_wb_adr),
-    .wb_dat_i               (s_wb_dat_mosi),
-    .wb_sel_i               (s_wb_sel),
-    .wb_we_i                (s_wb_we),
-    .wb_bte_i               (s_wb_bte),
-    .wb_cti_i               (s_wb_cti),
-    .wb_cyc_i               (s_wb_cyc),
-    .wb_stb_i               (s_wb_stb),
-    .wb_ack_o               (s_wb_ack),
-    .wb_err_o               (s_wb_err),
-    .wb_dat_o               (s_wb_dat_miso)
+    .wb_clk_i(wb_clk_i),
+    .wb_rst_i(wb_rst_i),
+    .wb_adr_i(s_wb_adr),
+    .wb_dat_i(s_wb_dat_mosi),
+    .wb_sel_i(s_wb_sel),
+    .wb_we_i (s_wb_we),
+    .wb_bte_i(s_wb_bte),
+    .wb_cti_i(s_wb_cti),
+    .wb_cyc_i(s_wb_cyc),
+    .wb_stb_i(s_wb_stb),
+    .wb_ack_o(s_wb_ack),
+    .wb_err_o(s_wb_err),
+    .wb_dat_o(s_wb_dat_miso)
   );
 
 endmodule

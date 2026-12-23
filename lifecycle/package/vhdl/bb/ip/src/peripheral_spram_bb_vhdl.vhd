@@ -40,35 +40,41 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
+  use ieee.std_logic_1164.all;
+
+-- Expose the BackBone RAM with the physical ports used by the IP package.
 
 entity peripheral_spram_bb_vhdl is
   port (
     -- Common and peripheral signals
-    mclk                      : in  std_logic;
-    puc_rst                   : in  std_logic;
+    mclk    : in    std_logic;
+    puc_rst : in    std_logic;
 
     -- BB slave interface
-    s_bb_dout                 : out std_logic_vector(15 downto 0);
-    s_bb_addr                 : in  std_logic_vector(13 downto 0);
-    s_bb_din                  : in  std_logic_vector(15 downto 0);
-    s_bb_en                   : in  std_logic;
-    s_bb_we                   : in  std_logic_vector(1 downto 0)
+    s_bb_dout : out   std_logic_vector(15 downto 0);
+    s_bb_addr : in    std_logic_vector(13 downto 0);
+    s_bb_din  : in    std_logic_vector(15 downto 0);
+    s_bb_en   : in    std_logic;
+    s_bb_we   : in    std_logic_vector(1 downto 0)
   );
 end entity peripheral_spram_bb_vhdl;
 
+-- Map the packaged interface to the underlying memory controller.
+
 architecture rtl of peripheral_spram_bb_vhdl is
+
 begin
 
+  -- Connect the BackBone ports to the memory controller.
   u_peripheral : entity work.peripheral_spram_bb
     port map (
-      per_dout                  => s_bb_dout,
-      mclk                      => mclk,
-      per_addr                  => s_bb_addr,
-      per_din                   => s_bb_din,
-      per_en                    => s_bb_en,
-      per_we                    => s_bb_we,
-      puc_rst                   => puc_rst
+      per_dout => s_bb_dout,
+      mclk     => mclk,
+      per_addr => s_bb_addr,
+      per_din  => s_bb_din,
+      per_en   => s_bb_en,
+      per_we   => s_bb_we,
+      puc_rst  => puc_rst
     );
 
 end architecture rtl;

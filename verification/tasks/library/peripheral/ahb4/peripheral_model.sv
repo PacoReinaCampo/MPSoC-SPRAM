@@ -40,10 +40,14 @@
 
 import peripheral_ahb4_pkg::*;
 
+// AHB4 signal bundle and self-checking bus tasks.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic hclk
 );
-  logic        hresetn;
+
+  // Reset, request fields and response signals.
+  logic        hreset_n;
   logic        hsel;
   logic [31:0] haddr;
   logic [ 1:0] htrans;
@@ -58,8 +62,9 @@ interface peripheral_design_if (
   logic        hresp;
   logic [31:0] hrdata;
 
+  // Drive idle values and release reset after two falling clock edges.
   task automatic reset_bus;
-    hresetn   = 1'b0;
+    hreset_n  = 1'b0;
     hsel      = 1'b0;
     haddr     = 32'h0;
     htrans    = HTRANS_IDLE;
@@ -71,11 +76,14 @@ interface peripheral_design_if (
     hwdata    = 32'h0;
     hready    = 1'b1;
     repeat (2) @(negedge hclk);
-    hresetn = 1'b1;
+    hreset_n = 1'b1;
     @(negedge hclk);
   endtask
 
-  task automatic write_transfer(input logic [31:0] address, input logic [31:0] data, input logic [2:0] size);
+  // Drive separate AHB address and data phases and check for OKAY.
+  task automatic write_transfer(input logic [31:0] address,  // Byte address.
+                                input logic [31:0] data,  // Write payload.
+                                input logic [2:0] size);
     // Address phase
     @(negedge hclk);
     hsel   = 1'b1;
@@ -96,7 +104,9 @@ interface peripheral_design_if (
       $fatal(1, "AHB4 write at %h failed (hreadyout=%b hresp=%b)", address, hreadyout, hresp);
   endtask
 
-  task automatic read_transfer(input logic [31:0] address, input logic [31:0] expected);
+  // Read an AHB word and check both the response and returned data.
+  task automatic read_transfer(input logic [31:0] address,  // Byte address.
+                               input logic [31:0] expected);
     // Address phase
     @(negedge hclk);
     hsel   = 1'b1;
@@ -116,7 +126,8 @@ interface peripheral_design_if (
       $fatal(1, "AHB4 read at %h returned %h (resp=%b), expected %h", address, hrdata, hresp, expected);
   endtask
 
-  task automatic check_error(input logic [31:0] address);
+  // Check both cycles of the AHB error response.
+  task automatic check_error(  /* Address outside the implemented memory window. */ input logic [31:0] address);
     @(negedge hclk);
     hsel   = 1'b1;
     haddr  = address;
@@ -139,17 +150,22 @@ interface peripheral_design_if (
     @(posedge hclk);
   endtask
 
+  // Run directed transfers and check the response to an unmapped address.
   task automatic run;
-    reset_bus();
+    begin : blk_reset
+      // Return the bus to idle before the first transfer.
+      reset_bus();
+    end
+
     write_transfer(32'h0000_0004, 32'h1234_5678, HSIZE_WORD);
     write_transfer(32'h0000_0008, 32'h96a5_5a69, HSIZE_WORD);
-    read_transfer (32'h0000_0004, 32'h1234_5678);
-    read_transfer (32'h0000_0008, 32'h96a5_5a69);
+    read_transfer(32'h0000_0004, 32'h1234_5678);
+    read_transfer(32'h0000_0008, 32'h96a5_5a69);
     // Byte and halfword updates
     write_transfer(32'h0000_0005, 32'h0000_aa00, HSIZE_BYTE);
-    read_transfer (32'h0000_0004, 32'h1234_aa78);
+    read_transfer(32'h0000_0004, 32'h1234_aa78);
     write_transfer(32'h0000_000a, 32'hbeef_0000, HSIZE_HWORD);
-    read_transfer (32'h0000_0008, 32'hbeef_5a69);
+    read_transfer(32'h0000_0008, 32'hbeef_5a69);
     // Out-of-range error check
     check_error(32'h0000_0400);
   endtask

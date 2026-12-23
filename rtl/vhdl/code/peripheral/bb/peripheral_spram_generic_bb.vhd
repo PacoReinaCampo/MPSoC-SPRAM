@@ -41,61 +41,63 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_bb_pkg.all;
 
-use work.vhdl_pkg.all;
-use work.peripheral_bb_pkg.all;
+-- Byte-writable word storage for the BackBone RAM adapter.
 
 entity peripheral_spram_generic_bb is
   generic (
-    AW       : integer := 7;              -- Word address width
-    DW       : integer := BB_DATA_WIDTH;  -- Data bus width (16-bit)
-    MEM_SIZE : integer := 256             -- Memory size in bytes
+    AW       : integer := 7;             -- Word address width
+    DW       : integer := BB_DATA_WIDTH; -- Data bus width (16-bit)
+    MEM_SIZE : integer := 256            -- Memory size in bytes
   );
   port (
-    clk     : in  std_logic;
-    puc_rst : in  std_logic;
-    we      : in  std_logic_vector(BB_WE_WIDTH - 1 downto 0);
-    din     : in  std_logic_vector(DW - 1 downto 0);
-    waddr   : in  std_logic_vector(AW - 1 downto 0);
-    raddr   : in  std_logic_vector(AW - 1 downto 0);
-    dout    : out std_logic_vector(DW - 1 downto 0)
+    -- Memory clock and access controls.
+    clk     : in    std_logic;
+    puc_rst : in    std_logic;
+    we      : in    std_logic_vector(BB_WE_WIDTH - 1 downto 0);
+    din     : in    std_logic_vector(DW - 1 downto 0);
+    waddr   : in    std_logic_vector(AW - 1 downto 0);
+    raddr   : in    std_logic_vector(AW - 1 downto 0);
+    dout    : out   std_logic_vector(DW - 1 downto 0)
   );
-end peripheral_spram_generic_bb;
+end entity peripheral_spram_generic_bb;
+
+-- Write selected bytes on the rising edge and provide combinational readback.
 
 architecture rtl of peripheral_spram_generic_bb is
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  -- Number of two-byte words in the array.
   constant MEM_WORDS : integer := MEM_SIZE / 2;
 
-  ------------------------------------------------------------------------------
-  -- Variables
-  ------------------------------------------------------------------------------
-  signal mem : std_logic_matrix(MEM_WORDS - 1 downto 0)(DW - 1 downto 0) := (others => (others => '0'));
+  -- Storage indexed by the word address.
+  signal mem : std_logic_matrix_t(MEM_WORDS - 1 downto 0)(DW - 1 downto 0) := (others => (others => '0'));
 
 begin
-  ------------------------------------------------------------------------------
-  -- Module Body
-  ------------------------------------------------------------------------------
-  processing_0 : process (clk, puc_rst)
+
+  -- Update only enabled byte lanes on the rising clock edge.
+  p_byte_write : process (clk, puc_rst)
   begin
+
     if (puc_rst = '1') then
       mem <= (others => (others => '0'));
     elsif (rising_edge(clk)) then
       if (to_integer(unsigned(waddr)) < MEM_WORDS) then
         if (we(0) = '1') then
-          mem(to_integer(unsigned(waddr)))(DW/2 - 1 downto 0) <= din(DW/2 - 1 downto 0);
+          mem(to_integer(unsigned(waddr)))(DW / 2 - 1 downto 0) <= din(DW / 2 - 1 downto 0);
         end if;
         if (we(1) = '1') then
-          mem(to_integer(unsigned(waddr)))(DW - 1 downto DW/2) <= din(DW - 1 downto DW/2);
+          mem(to_integer(unsigned(waddr)))(DW - 1 downto DW / 2) <= din(DW - 1 downto DW / 2);
         end if;
       end if;
     end if;
-  end process;
+
+  end process p_byte_write;
 
   dout <= mem(to_integer(unsigned(raddr)))
           when (to_integer(unsigned(raddr)) < MEM_WORDS) else (others => '0');
-end rtl;
+
+end architecture rtl;

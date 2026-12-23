@@ -38,43 +38,45 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the fixed-width Vivado IP pins to the AHB-Lite RAM controller.
 module peripheral_spram_ahb4_verilog (
   // Common and peripheral signals
-  input  wire         HRESETn,
-  input  wire         HCLK,
+  input wire hreset_n,
+  input wire hclk,
 
   // AHB4 slave interface
-  input  wire         s_ahb4_hsel,
-  input  wire [ 63:0] s_ahb4_haddr,
-  input  wire [ 63:0] s_ahb4_hwdata,
-  output wire [ 63:0] s_ahb4_hrdata,
-  input  wire         s_ahb4_hwrite,
-  input  wire [  2:0] s_ahb4_hsize,
-  input  wire [  2:0] s_ahb4_hburst,
-  input  wire [  3:0] s_ahb4_hprot,
-  input  wire [  1:0] s_ahb4_htrans,
-  input  wire         s_ahb4_hmastlock,
-  input  wire         s_ahb4_hready,
-  output wire         s_ahb4_hreadyout,
-  output wire         s_ahb4_hresp
+  input  wire        s_ahb4_hsel,
+  input  wire [63:0] s_ahb4_haddr,
+  input  wire [63:0] s_ahb4_hwdata,
+  output wire [63:0] s_ahb4_hrdata,
+  input  wire        s_ahb4_hwrite,
+  input  wire [ 2:0] s_ahb4_hsize,
+  input  wire [ 2:0] s_ahb4_hburst,
+  input  wire [ 3:0] s_ahb4_hprot,
+  input  wire [ 1:0] s_ahb4_htrans,
+  input  wire        s_ahb4_hmastlock,
+  input  wire        s_ahb4_hready,
+  output wire        s_ahb4_hreadyout,
+  output wire        s_ahb4_hresp
 );
 
+  // Connect the packaged bus signals to the memory controller.
   peripheral_spram_ahb4 u_peripheral (
-    .HRESETn                (HRESETn),
-    .HCLK                   (HCLK),
-    .HSEL                   (s_ahb4_hsel),
-    .HADDR                  (s_ahb4_haddr),
-    .HWDATA                 (s_ahb4_hwdata),
-    .HRDATA                 (s_ahb4_hrdata),
-    .HWRITE                 (s_ahb4_hwrite),
-    .HSIZE                  (s_ahb4_hsize),
-    .HBURST                 (s_ahb4_hburst),
-    .HPROT                  (s_ahb4_hprot),
-    .HTRANS                 (s_ahb4_htrans),
-    .HMASTLOCK              (s_ahb4_hmastlock),
-    .HREADY                 (s_ahb4_hready),
-    .HREADYOUT              (s_ahb4_hreadyout),
-    .HRESP                  (s_ahb4_hresp)
+    .hreset_n (hreset_n),
+    .hclk     (hclk),
+    .hsel     (s_ahb4_hsel),
+    .haddr    (s_ahb4_haddr),
+    .hwdata   (s_ahb4_hwdata),
+    .hrdata   (s_ahb4_hrdata),
+    .hwrite   (s_ahb4_hwrite),
+    .hsize    (s_ahb4_hsize),
+    .hburst   (s_ahb4_hburst),
+    .hprot    (s_ahb4_hprot),
+    .htrans   (s_ahb4_htrans),
+    .hmastlock(s_ahb4_hmastlock),
+    .hready   (s_ahb4_hready),
+    .hreadyout(s_ahb4_hreadyout),
+    .hresp    (s_ahb4_hresp)
   );
 
 endmodule

@@ -38,6 +38,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Import bus definitions before including the interface and its dependent test components.
 import peripheral_axi4_pkg::*;
 
 `include "peripheral_interface.sv"

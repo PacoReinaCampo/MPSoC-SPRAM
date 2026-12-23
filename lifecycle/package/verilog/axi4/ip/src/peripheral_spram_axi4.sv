@@ -38,17 +38,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Serialize AXI bursts onto the memory port, giving simultaneous reads priority.
 module peripheral_spram_axi4 #(
+  // AXI channel widths and number of word address bits used by RAM.
   parameter AXI_ID_WIDTH   = 10,
   parameter AXI_ADDR_WIDTH = 64,
   parameter AXI_DATA_WIDTH = 64,
   parameter AXI_STRB_WIDTH = 8,
   parameter AXI_USER_WIDTH = 10,
+  // Address bits required to index all memory words.
   parameter MEM_ABITS      = 10
 ) (
+  // Rising-edge bus clock and active-low reset.
   input logic clk_i,  // Clock
   input logic rst_ni, // Asynchronous reset active low
 
+  // Write address and burst attributes with their acceptance handshake.
   input  logic [AXI_ID_WIDTH    -1:0] axi_aw_id,
   input  logic [AXI_ADDR_WIDTH  -1:0] axi_aw_addr,
   input  logic [                 7:0] axi_aw_len,
@@ -63,6 +68,7 @@ module peripheral_spram_axi4 #(
   input  logic                        axi_aw_valid,
   output logic                        axi_aw_ready,
 
+  // Read address and burst attributes with their acceptance handshake.
   input  logic [AXI_ID_WIDTH    -1:0] axi_ar_id,
   input  logic [AXI_ADDR_WIDTH  -1:0] axi_ar_addr,
   input  logic [                 7:0] axi_ar_len,
@@ -77,6 +83,7 @@ module peripheral_spram_axi4 #(
   input  logic                        axi_ar_valid,
   output logic                        axi_ar_ready,
 
+  // Write beats with byte strobes and end-of-burst indication.
   input  logic [AXI_DATA_WIDTH  -1:0] axi_w_data,
   input  logic [AXI_STRB_WIDTH  -1:0] axi_w_strb,
   input  logic                        axi_w_last,
@@ -84,6 +91,7 @@ module peripheral_spram_axi4 #(
   input  logic                        axi_w_valid,
   output logic                        axi_w_ready,
 
+  // Read response with the request ID and last-beat indication.
   output logic [AXI_ID_WIDTH    -1:0] axi_r_id,
   output logic [AXI_DATA_WIDTH  -1:0] axi_r_data,
   output logic [                 1:0] axi_r_resp,
@@ -92,6 +100,7 @@ module peripheral_spram_axi4 #(
   output logic                        axi_r_valid,
   input  logic                        axi_r_ready,
 
+  // Write response held until the master accepts it.
   output logic [AXI_ID_WIDTH    -1:0] axi_b_id,
   output logic [                 1:0] axi_b_resp,
   output logic [AXI_USER_WIDTH  -1:0] axi_b_user,
@@ -99,9 +108,8 @@ module peripheral_spram_axi4 #(
   input  logic                        axi_b_ready
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants & Types
-  //////////////////////////////////////////////////////////////////////////////
+  // Address bits below the memory word index select byte lanes.
+  localparam LOG_NR_BYTES = $clog2(AXI_DATA_WIDTH / 8);
 
   // AXI has the following rules governing the use of bursts:
   // - for wrapping bursts, the burst length must be 2, 4, 8, or 16
@@ -113,33 +121,37 @@ module peripheral_spram_axi4 #(
     WRAP  = 2'b10
   } axi_burst_t;
 
-  localparam LOG_NR_BYTES = $clog2(AXI_DATA_WIDTH / 8);
-
+  // Request attributes retained from the accepted read or write address.
   typedef struct packed {
+    // ID, starting byte address, length, transfer size and burst mode.
     logic [AXI_ID_WIDTH  -1:0] id;
     logic [AXI_ADDR_WIDTH-1:0] addr;
-    logic [               7:0] len;
-    logic [               2:0] size;
+    logic [7:0]                len;
+    logic [2:0]                size;
     axi_burst_t                burst;
   } ax_req_t;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
+  // The controller services a single burst at a time.
+  typedef enum logic [2:0] {
+    STATE_IDLE,
+    STATE_READ,
+    STATE_WRITE,
+    STATE_SEND_B,
+    STATE_WAIT_WVALID
+  } state_t;
 
-  // Registers
-  enum logic [2:0] {
-    IDLE,
-    READ,
-    WRITE,
-    SEND_B,
-    WAIT_WVALID
-  }
-    state_d, state_q;
-  ax_req_t ax_req_d, ax_req_q;
-  logic [AXI_ADDR_WIDTH-1:0] req_addr_d, req_addr_q;
-  logic [               7:0] cnt_d, cnt_q;
+  // Registered burst state and combinational updates.
+  state_t                       state_d;
+  state_t                       state_q;
+  ax_req_t                      ax_req_d;
+  ax_req_t                      ax_req_q;
+  // Current and next beat address and transfer count.
+  logic    [AXI_ADDR_WIDTH-1:0] req_addr_d;
+  logic    [AXI_ADDR_WIDTH-1:0] req_addr_q;
+  logic    [               7:0] cnt_d;
+  logic    [               7:0] cnt_q;
 
+  // Memory request, byte strobes, address and data in both directions.
   logic                        req_int;
   logic                        we_int;
   logic [AXI_DATA_WIDTH/8-1:0] be_int;
@@ -147,16 +159,13 @@ module peripheral_spram_axi4 #(
   logic [AXI_DATA_WIDTH  -1:0] data_i_int;
   logic [AXI_DATA_WIDTH  -1:0] data_o_int;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
-  function automatic logic [AXI_ADDR_WIDTH-1:0] next_address(
-    input logic [AXI_ADDR_WIDTH-1:0] addr,
-    input logic [               7:0] len,
-    input logic [               2:0] size,
-    input axi_burst_t                burst
-  );
+  // Compute the byte address of the next fixed, incrementing or wrapping beat.
+  function automatic logic [AXI_ADDR_WIDTH-1:0] next_address(input logic [AXI_ADDR_WIDTH-1:0] addr,  // Byte address
+                                                             input logic [7:0] len,  // Beat count minus one
+                                                             input logic [2:0] size,  // Log2 of bytes per transfer
+                                                             input axi_burst_t burst  // Burst mode
+                                                               );
+    // Beat size, wrapping mask and aligned next address.
     logic [AXI_ADDR_WIDTH-1:0] step;
     logic [AXI_ADDR_WIDTH-1:0] mask;
     logic [AXI_ADDR_WIDTH-1:0] next_addr;
@@ -173,57 +182,54 @@ module peripheral_spram_axi4 #(
     endcase
   endfunction
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
-  always_comb begin
+  // Select reads before writes and advance the burst on accepted beats.
+  always_comb begin : p_burst_control
     // Transaction attributes
     // default assignments
-    state_d             = state_q;
-    ax_req_d            = ax_req_q;
-    req_addr_d          = req_addr_q;
-    cnt_d               = cnt_q;
+    state_d      = state_q;
+    ax_req_d     = ax_req_q;
+    req_addr_d   = req_addr_q;
+    cnt_d        = cnt_q;
     // Memory default assignments
-    data_o_int          = axi_w_data;
-    be_int              = axi_w_strb;
-    we_int              = 1'b0;
-    req_int             = 1'b0;
-    addr_int            = '0;
+    data_o_int   = axi_w_data;
+    be_int       = axi_w_strb;
+    we_int       = 1'b0;
+    req_int      = 1'b0;
+    addr_int     = '0;
     // AXI assignments
     // request
-    axi_aw_ready        = 1'b0;
-    axi_ar_ready        = 1'b0;
+    axi_aw_ready = 1'b0;
+    axi_ar_ready = 1'b0;
     // read response channel
-    axi_r_valid         = 1'b0;
-    axi_r_data          = data_i_int;
-    axi_r_resp          = '0;
-    axi_r_last          = 1'b0;
-    axi_r_id            = ax_req_q.id;
-    axi_r_user          = '0;
+    axi_r_valid  = 1'b0;
+    axi_r_data   = data_i_int;
+    axi_r_resp   = '0;
+    axi_r_last   = 1'b0;
+    axi_r_id     = ax_req_q.id;
+    axi_r_user   = '0;
     // slave write data channel
-    axi_w_ready         = 1'b0;
+    axi_w_ready  = 1'b0;
     // write response channel
-    axi_b_valid         = 1'b0;
-    axi_b_resp          = '0;
-    axi_b_id            = '0;
-    axi_b_user          = '0;
+    axi_b_valid  = 1'b0;
+    axi_b_resp   = '0;
+    axi_b_id     = '0;
+    axi_b_user   = '0;
 
     case (state_q)
-      IDLE: begin
+      STATE_IDLE: begin
         // Wait for a read or write
         // Read
         if (axi_ar_valid) begin
           axi_ar_ready = 1'b1;
           // sample ax
           ax_req_d     = {axi_ar_id, axi_ar_addr, axi_ar_len, axi_ar_size, axi_ar_burst};
-          state_d      = READ;
+          state_d      = STATE_READ;
           // we can request the first address, this saves us time
           req_int      = 1'b1;
           addr_int     = axi_ar_addr;
           // save the address
           req_addr_d   = axi_ar_addr;
-          // save the ar_len
+          // Count the first issued beat
           cnt_d        = 8'd1;
           // Write
         end else if (axi_aw_valid) begin
@@ -237,29 +243,29 @@ module peripheral_spram_axi4 #(
           if (axi_w_valid) begin
             req_int = 1'b1;
             we_int  = 1'b1;
-            state_d = (axi_w_last) ? SEND_B : WRITE;
+            state_d = (axi_w_last) ? STATE_SEND_B : STATE_WRITE;
             cnt_d   = 8'd1;
             // we still have to wait for the first w_valid to arrive
           end else begin
-            state_d = WAIT_WVALID;
+            state_d = STATE_WAIT_WVALID;
           end
         end
       end
 
       // ~> we are still missing a w_valid
-      WAIT_WVALID: begin
+      STATE_WAIT_WVALID: begin
         axi_w_ready = 1'b1;
         addr_int    = ax_req_q.addr;
         // we can now make our first request
         if (axi_w_valid) begin
           req_int = 1'b1;
           we_int  = 1'b1;
-          state_d = (axi_w_last) ? SEND_B : WRITE;
+          state_d = (axi_w_last) ? STATE_SEND_B : STATE_WRITE;
           cnt_d   = 8'd1;
         end
       end
 
-      READ: begin
+      STATE_READ: begin
         // keep request to memory high
         req_int     = 1'b1;
         addr_int    = req_addr_q;
@@ -273,9 +279,9 @@ module peripheral_spram_axi4 #(
         if (axi_r_ready) begin
           addr_int = next_address(req_addr_q, ax_req_q.len, ax_req_q.size, ax_req_q.burst);
           // we need to change the address here for the upcoming request
-          // we sent the last byte -> go back to idle
+          // Return to idle after the last accepted beat.
           if (axi_r_last) begin
-            state_d = IDLE;
+            state_d = STATE_IDLE;
             // we already got everything
             req_int = 1'b0;
           end
@@ -287,44 +293,44 @@ module peripheral_spram_axi4 #(
       end
 
       // ~> we already wrote the first word here
-      WRITE: begin
+      STATE_WRITE: begin
         axi_w_ready = 1'b1;
 
         // consume a word here
         if (axi_w_valid) begin
-          req_int = 1'b1;
-          we_int  = 1'b1;
-          addr_int = next_address(req_addr_q, ax_req_q.len, ax_req_q.size, ax_req_q.burst);
+          req_int    = 1'b1;
+          we_int     = 1'b1;
+          addr_int   = next_address(req_addr_q, ax_req_q.len, ax_req_q.size, ax_req_q.burst);
           // save the request address for the next cycle
           req_addr_d = addr_int;
           // increment beat counter
           cnt_d      = cnt_q + 8'd1;
 
           if (axi_w_last) begin
-            state_d = SEND_B;
+            state_d = STATE_SEND_B;
           end
         end
       end
 
       // ~> send a write acknowledge back
-      SEND_B: begin
+      STATE_SEND_B: begin
         axi_b_valid = 1'b1;
         axi_b_id    = ax_req_q.id;
         if (axi_b_ready) begin
-          state_d = IDLE;
+          state_d = STATE_IDLE;
         end
       end
 
       default: begin
-        state_d = IDLE;
+        state_d = STATE_IDLE;
       end
     endcase
   end
 
-  // Registers
-  always_ff @(posedge clk_i or negedge rst_ni) begin
+  // Capture the request and beat count or return to idle on asynchronous reset.
+  always_ff @(posedge clk_i or negedge rst_ni) begin : p_burst_registers
     if (~rst_ni) begin
-      state_q    <= IDLE;
+      state_q    <= STATE_IDLE;
       ax_req_q   <= '0;
       req_addr_q <= '0;
       cnt_q      <= '0;
@@ -336,10 +342,11 @@ module peripheral_spram_axi4 #(
     end
   end
 
+  // Discard the byte offset before presenting each beat to the RAM.
   peripheral_spram_generic_axi4 #(
     .AXI_ADDR_WIDTH(MEM_ABITS),
     .AXI_DATA_WIDTH(AXI_DATA_WIDTH)
-  ) spram_generic_axi4 (
+  ) u_memory (
     .rst_ni(rst_ni),
     .clk_i (clk_i),
 

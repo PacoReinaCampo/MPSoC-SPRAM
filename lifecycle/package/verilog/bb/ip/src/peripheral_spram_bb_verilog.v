@@ -38,27 +38,29 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the fixed-width Vivado IP pins to the BackBone RAM controller.
 module peripheral_spram_bb_verilog (
   // Common and peripheral signals
-  input  wire         mclk,
-  input  wire         puc_rst,
+  input wire mclk,
+  input wire puc_rst,
 
   // BB slave interface
-  output wire [ 15:0] s_bb_dout,
-  input  wire [ 13:0] s_bb_addr,
-  input  wire [ 15:0] s_bb_din,
-  input  wire         s_bb_en,
-  input  wire [  1:0] s_bb_we
+  output wire [15:0] s_bb_dout,
+  input  wire [13:0] s_bb_addr,
+  input  wire [15:0] s_bb_din,
+  input  wire        s_bb_en,
+  input  wire [ 1:0] s_bb_we
 );
 
+  // Connect the packaged bus signals to the memory controller.
   peripheral_spram_bb u_peripheral (
-    .per_dout               (s_bb_dout),
-    .mclk                   (mclk),
-    .per_addr               (s_bb_addr),
-    .per_din                (s_bb_din),
-    .per_en                 (s_bb_en),
-    .per_we                 (s_bb_we),
-    .puc_rst                (puc_rst)
+    .per_dout(s_bb_dout),
+    .mclk    (mclk),
+    .per_addr(s_bb_addr),
+    .per_din (s_bb_din),
+    .per_en  (s_bb_en),
+    .per_we  (s_bb_we),
+    .puc_rst (puc_rst)
   );
 
 endmodule

@@ -38,13 +38,17 @@
 // Author(s):
 //   Francisco Javier Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Register read data every clock and gate byte writes with request and write enable.
 module peripheral_spram_generic_tl #(
+  // Word index and data widths in bits.
   parameter PLEN = 10,
   parameter XLEN = 64
 ) (
+  // Rising-edge clock and active-low asynchronous output reset.
   input rst,
   input clk,
 
+  // Request and write qualifiers for the memory port.
   input                       req_i,
   input                       we_i,
   input      [(XLEN+7)/8-1:0] be_i,
@@ -53,42 +57,36 @@ module peripheral_spram_generic_tl #(
   output reg [XLEN      -1:0] data_o
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
-  genvar i;
+  // Elaboration index of the independently writable byte.
+  genvar byte_lane;
 
   // Memory Array
   logic [XLEN-1:0] memory_array[2**PLEN-1:0];
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
-  // write side
   generate
-    for (i = 0; i < (XLEN + 7) / 8; i = i + 1) begin : write
-      if (i * 8 + 8 > XLEN) begin
-        always @(posedge clk) begin
-          if (req_i && we_i && be_i[i]) begin
-            memory_array[addr_i][XLEN-1:i*8] <= data_i[XLEN-1:i*8];
+    // Generate independent writes for each byte lane.
+    for (byte_lane = 0; byte_lane < (XLEN + 7) / 8; byte_lane = byte_lane + 1) begin : gen_byte_lanes
+      // Restrict the part select when the lane extends beyond the word.
+      if (byte_lane * 8 + 8 > XLEN) begin : gen_partial_byte
+        // Update only the implemented bits of the final byte lane.
+        always @(posedge clk) begin : p_write_tail
+          if (req_i && we_i && be_i[byte_lane]) begin
+            memory_array[addr_i][XLEN-1:byte_lane*8] <= data_i[XLEN-1:byte_lane*8];
           end
         end
-      end else begin
-        always @(posedge clk) begin
-          if (req_i && we_i && be_i[i]) begin
-            memory_array[addr_i][i*8+:8] <= data_i[i*8+:8];
+      end else begin : gen_full_byte  // All eight bits are present.
+        // Commit the selected byte on the rising edge.
+        always @(posedge clk) begin : p_write_byte
+          if (req_i && we_i && be_i[byte_lane]) begin
+            memory_array[addr_i][byte_lane*8+:8] <= data_i[byte_lane*8+:8];
           end
         end
       end
     end
   endgenerate
 
-  // read side
-
-  // per Altera's recommendations. Prevents bypass logic
-  always @(posedge clk, negedge rst) begin
+  // Clear the output asynchronously and register the addressed word every cycle.
+  always @(posedge clk, negedge rst) begin : p_read_data
     if (~rst) begin
       data_o <= '0;
     end else begin

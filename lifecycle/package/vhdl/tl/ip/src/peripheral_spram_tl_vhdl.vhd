@@ -40,53 +40,59 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
+  use ieee.std_logic_1164.all;
+
+-- Expose the TileLink RAM with the physical ports used by the IP package.
 
 entity peripheral_spram_tl_vhdl is
   port (
     -- Common and peripheral signals
-    rst                       : in  std_logic;
-    clk                       : in  std_logic;
+    rst : in    std_logic;
+    clk : in    std_logic;
 
     -- BIU slave interface
-    s_biu_stb                 : in  std_logic;
-    s_biu_stb_ack             : out std_logic;
-    s_biu_d_ack               : out std_logic;
-    s_biu_d                   : in  std_logic_vector(63 downto 0);
-    s_biu_adri                : in  std_logic_vector(63 downto 0);
-    s_biu_adro                : out std_logic_vector(63 downto 0);
-    s_biu_size                : in  std_logic_vector(2 downto 0);
-    s_biu_type                : in  std_logic_vector(2 downto 0);
-    s_biu_prot                : in  std_logic_vector(2 downto 0);
-    s_biu_lock                : in  std_logic;
-    s_biu_we                  : in  std_logic;
-    s_biu_q                   : out std_logic_vector(63 downto 0);
-    s_biu_ack                 : out std_logic;
-    s_biu_err                 : out std_logic
+    s_biu_stb     : in    std_logic;
+    s_biu_stb_ack : out   std_logic;
+    s_biu_d_ack   : out   std_logic;
+    s_biu_d       : in    std_logic_vector(63 downto 0);
+    s_biu_adri    : in    std_logic_vector(63 downto 0);
+    s_biu_adro    : out   std_logic_vector(63 downto 0);
+    s_biu_size    : in    std_logic_vector(2 downto 0);
+    s_biu_type    : in    std_logic_vector(2 downto 0);
+    s_biu_prot    : in    std_logic_vector(2 downto 0);
+    s_biu_lock    : in    std_logic;
+    s_biu_we      : in    std_logic;
+    s_biu_q       : out   std_logic_vector(63 downto 0);
+    s_biu_ack     : out   std_logic;
+    s_biu_err     : out   std_logic
   );
 end entity peripheral_spram_tl_vhdl;
 
+-- Map the packaged interface to the underlying memory controller.
+
 architecture rtl of peripheral_spram_tl_vhdl is
+
 begin
 
+  -- Connect the TileLink ports to the memory controller.
   u_peripheral : entity work.peripheral_spram_tl
     port map (
-      rst                       => rst,
-      clk                       => clk,
-      biu_stb_i                 => s_biu_stb,
-      biu_stb_ack_o             => s_biu_stb_ack,
-      biu_d_ack_o               => s_biu_d_ack,
-      biu_d_i                   => s_biu_d,
-      biu_adri_i                => s_biu_adri,
-      biu_adro_o                => s_biu_adro,
-      biu_size_i                => s_biu_size,
-      biu_type_i                => s_biu_type,
-      biu_prot_i                => s_biu_prot,
-      biu_lock_i                => s_biu_lock,
-      biu_we_i                  => s_biu_we,
-      biu_q_o                   => s_biu_q,
-      biu_ack_o                 => s_biu_ack,
-      biu_err_o                 => s_biu_err
+      rst           => rst,
+      clk           => clk,
+      biu_stb_i     => s_biu_stb,
+      biu_stb_ack_o => s_biu_stb_ack,
+      biu_d_ack_o   => s_biu_d_ack,
+      biu_d_i       => s_biu_d,
+      biu_adri_i    => s_biu_adri,
+      biu_adro_o    => s_biu_adro,
+      biu_size_i    => s_biu_size,
+      biu_type_i    => s_biu_type,
+      biu_prot_i    => s_biu_prot,
+      biu_lock_i    => s_biu_lock,
+      biu_we_i      => s_biu_we,
+      biu_q_o       => s_biu_q,
+      biu_ack_o     => s_biu_ack,
+      biu_err_o     => s_biu_err
     );
 
 end architecture rtl;

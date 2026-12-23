@@ -45,13 +45,16 @@
 //   Olivier Girard <olgirard@gmail.com>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Read words combinationally and clear all locations on active-high reset.
 module peripheral_spram_generic_bb #(
+  // Word index width, data width and capacity in bytes.
   parameter AW       = 7,                                 // Word address width ($clog2(MEM_SIZE/2))
   parameter DW       = peripheral_bb_pkg::BB_DATA_WIDTH,  // Data bus width (16-bit)
   parameter MEM_SIZE = 256                                // Memory size in bytes
 ) (
-  input                                      clk,
-  input                                      puc_rst,
+  // Clock, active-high reset, halfword strobes and independent word addresses.
+  input                                       clk,
+  input                                       puc_rst,
   input  [peripheral_bb_pkg::BB_WE_WIDTH-1:0] we,
   input  [                            DW-1:0] din,
   input  [                            AW-1:0] waddr,
@@ -59,34 +62,27 @@ module peripheral_spram_generic_bb #(
   output [                            DW-1:0] dout
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Number of 16-bit words in the byte-addressed capacity.
   localparam MEM_WORDS = MEM_SIZE / 2;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Word storage indexed by the decoded memory address.
   reg [DW-1:0] mem[0:MEM_WORDS-1];
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
-  genvar i;
+  // Generate one write decoder per word.
+  genvar word_index;
   generate
-    for (i = 0; i < MEM_WORDS; i = i + 1) begin : gen_mem
-      always @(posedge clk or posedge puc_rst) begin
+    // Each word has its own write decoder and asynchronous reset.
+    for (word_index = 0; word_index < MEM_WORDS; word_index = word_index + 1) begin : gen_mem
+      // Clear this word asynchronously or write either half at the selected address.
+      always @(posedge clk or posedge puc_rst) begin : p_write_word
         if (puc_rst) begin
-          mem[i] <= {DW{1'b0}};
-        end else if (waddr == i[AW-1:0]) begin
+          mem[word_index] <= {DW{1'b0}};
+        end else if (waddr == word_index[AW-1:0]) begin
           if (we[0]) begin
-            mem[i][DW/2-1:0] <= din[DW/2-1:0];
+            mem[word_index][DW/2-1:0] <= din[DW/2-1:0];
           end
           if (we[1]) begin
-            mem[i][DW-1:DW/2] <= din[DW-1:DW/2];
+            mem[word_index][DW-1:DW/2] <= din[DW-1:DW/2];
           end
         end
       end

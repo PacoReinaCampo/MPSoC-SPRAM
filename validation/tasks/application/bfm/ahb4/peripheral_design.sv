@@ -40,54 +40,64 @@
 
 import peripheral_ahb4_pkg::*;
 
+// Pipeline AHB address and data phases and signal out-of-range accesses with a two-cycle error.
 module peripheral_design #(
+  // Address and data widths in bits and memory depth in words.
   parameter HADDR_WIDTH = 32,
   parameter HDATA_WIDTH = 32,
   parameter MEM_DEPTH   = 64
 ) (
-  input  logic                   hclk,
-  input  logic                   hresetn,
+  // Rising-edge clock and active-low asynchronous reset.
+  input logic hclk,
+  input logic hreset_n,
 
-  input  logic                   hsel,
-  input  logic [HADDR_WIDTH-1:0] haddr,
-  input  logic [            1:0] htrans,
-  input  logic                   hwrite,
-  input  logic [            2:0] hsize,
-  input  logic [            2:0] hburst,
-  input  logic [            3:0] hprot,
-  input  logic                   hmastlock,
-  input  logic [HDATA_WIDTH-1:0] hwdata,
-  input  logic                   hready,
+  // Address phase controls, write data and transfer qualification.
+  input logic                   hsel,
+  input logic [HADDR_WIDTH-1:0] haddr,
+  input logic [            1:0] htrans,
+  input logic                   hwrite,
+  input logic [            2:0] hsize,
+  input logic [            2:0] hburst,
+  input logic [            3:0] hprot,
+  input logic                   hmastlock,
+  input logic [HDATA_WIDTH-1:0] hwdata,
+  input logic                   hready,
 
+  // Transfer completion, response status and read data.
   output logic                   hreadyout,
   output logic                   hresp,
   output logic [HDATA_WIDTH-1:0] hrdata
 );
 
-  logic [HDATA_WIDTH-1:0] memory [0:MEM_DEPTH-1];
+  // Memory clear index.
+  integer word_index;
 
+  // Word array indexed by address bits 7 through 2.
+  logic [HDATA_WIDTH-1:0] memory[0:MEM_DEPTH-1];
+
+  // Saved address phase and pending error response.
   logic                   active_q;
   logic                   write_q;
   logic [HADDR_WIDTH-1:0] addr_q;
   logic [            2:0] size_q;
   logic                   err_phase_q;
 
-  wire                    addr_req;
-  wire                    addr_oob;
-  wire  [            5:0] word_idx_in;
-  wire  [            5:0] word_idx_q;
+  // Request qualification and word indices for pipelined transfers.
+  wire       addr_req;
+  wire       addr_oob;
+  wire [5:0] word_idx_in;
+  wire [5:0] word_idx_q;
 
   assign addr_req    = hsel && hready && (htrans == HTRANS_NONSEQ || htrans == HTRANS_SEQ);
   assign addr_oob    = (haddr[HADDR_WIDTH-1:8] != '0);
   assign word_idx_in = haddr[7:2];
   assign word_idx_q  = addr_q[7:2];
 
-  integer i;
-
-  always @(posedge hclk or negedge hresetn) begin
-    if (!hresetn) begin
-      for (i = 0; i < MEM_DEPTH; i = i + 1) begin
-        memory[i] <= '0;
+  // Complete the prior write before capturing the next transfer and its size.
+  always @(posedge hclk or negedge hreset_n) begin : p_data_phase
+    if (!hreset_n) begin
+      for (word_index = 0; word_index < MEM_DEPTH; word_index = word_index + 1) begin
+        memory[word_index] <= '0;
       end
       active_q    <= 1'b0;
       write_q     <= 1'b0;
@@ -110,8 +120,8 @@ module peripheral_design #(
           case (size_q)
             HSIZE_BYTE: begin
               case (addr_q[1:0])
-                2'b00: memory[word_idx_q][ 7: 0] <= hwdata[ 7: 0];
-                2'b01: memory[word_idx_q][15: 8] <= hwdata[15: 8];
+                2'b00: memory[word_idx_q][7:0] <= hwdata[7:0];
+                2'b01: memory[word_idx_q][15:8] <= hwdata[15:8];
                 2'b10: memory[word_idx_q][23:16] <= hwdata[23:16];
                 2'b11: memory[word_idx_q][31:24] <= hwdata[31:24];
               endcase
@@ -120,7 +130,7 @@ module peripheral_design #(
               if (addr_q[1]) begin
                 memory[word_idx_q][31:16] <= hwdata[31:16];
               end else begin
-                memory[word_idx_q][15: 0] <= hwdata[15: 0];
+                memory[word_idx_q][15:0] <= hwdata[15:0];
               end
             end
             default: begin

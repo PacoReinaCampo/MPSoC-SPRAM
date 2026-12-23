@@ -38,16 +38,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Convert each transaction into a bus transfer.
 class peripheral_driver;
+  // Virtual bus connection and request stream.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Bind the request mailbox to the bus interface.
+  function new(input mailbox#(peripheral_transaction) generator_to_driver,  // Requests for the bus driver.
+               input virtual peripheral_design_if vif);
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Drive each request and wait for its bus response.
   task run();
+    // Current request from the stimulus source.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);
@@ -58,8 +64,8 @@ class peripheral_driver;
       vif.per_we   = tr.is_write ? tr.strb : 2'b00;
       @(posedge vif.mclk);
       @(negedge vif.mclk);
-      vif.per_en   = 1'b0;
-      vif.per_we   = 2'b00;
+      vif.per_en = 1'b0;
+      vif.per_we = 2'b00;
     end
   endtask
 endclass

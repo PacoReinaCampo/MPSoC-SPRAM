@@ -38,14 +38,16 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Describe a request and the data and status sampled on completion.
 class peripheral_transaction;
-  rand bit [13:0] addr;
-  rand bit [15:0] wdata;
-  rand bit [1:0] strb;
-  bit                 is_write;
+  rand bit [13:0] addr;  // Random word address.
+  rand bit [15:0] wdata;  // Write data before byte masking.
+  rand bit [ 1:0] strb;  // Enabled byte lanes.
+  bit             is_write;
   bit      [15:0] rdata;
-  bit                 err;
+  bit             err;
 
-  constraint addr_c { addr inside {[BB_BASE_WORD : BB_BASE_WORD + 14'd3]}; }
-  constraint strb_c { strb != '0; }
+  // Limit randomized accesses to the implemented window and select at least one byte.
+  constraint addr_c {addr inside {[BB_BASE_WORD : BB_BASE_WORD + 14'd3]};}
+  constraint strb_c {strb != '0;}
 endclass

@@ -38,27 +38,33 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Track byte updates and compare observed reads with the reference contents.
 class peripheral_scoreboard;
+  // Comparison counters, reference contents and connection to the monitor.
   int compare_cnt;
   int errors;
-  logic [31:0] golden [0:63];
+  logic [31:0] golden[0:63];
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard);
+  // Reset the reference contents and comparison counters.
+  function new(  /* Observed transfers for checking. */ input mailbox#(peripheral_transaction) monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    compare_cnt = 0;
-    errors      = 0;
+    compare_cnt                = 0;
+    errors                     = 0;
     for (int i = 0; i < 64; i++) golden[i] = '0;
   endfunction
 
+  // Check each observed transfer and update the reference contents.
   task run();
+    // Next transaction received from the monitor.
     peripheral_transaction tr;
     forever begin
       monitor_to_scoreboard.get(tr);
-      begin
-        string msg;
-        bit oob;
-        logic [5:0] idx;
+      begin : blk_check_transfer
+        // Mismatch diagnostic and decoded location in the reference array.
+        string       msg;
+        bit          oob;
+        logic  [5:0] idx;
         oob = (tr.addr[31:8] != 24'h0);
         idx = tr.addr[7:2];
         if (tr.err !== oob) begin
@@ -68,7 +74,7 @@ class peripheral_scoreboard;
         end else if (!oob) begin
           if (tr.is_write) begin
             for (int b = 0; b < 4; b++) begin
-              if (tr.strb[b]) golden[idx][8*b +: 8] = tr.wdata[8*b +: 8];
+              if (tr.strb[b]) golden[idx][8*b+:8] = tr.wdata[8*b+:8];
             end
           end else begin
             if (tr.rdata !== golden[idx]) begin

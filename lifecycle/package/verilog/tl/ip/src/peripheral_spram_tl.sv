@@ -40,11 +40,15 @@
 
 import peripheral_biu_pkg::*;
 
+// Translate BIU strobes and burst controls into synchronous memory requests.
 module peripheral_spram_tl #(
+  // BIU data and address widths and the number of RAM address bits.
   parameter XLEN      = 64,
   parameter PLEN      = 64,
+  // Address bits required to index all memory words.
   parameter MEM_ABITS = 10
 ) (
+  // Rising-edge bus clock and active-low reset.
   input wire rst,
   input wire clk,
 
@@ -57,6 +61,7 @@ module peripheral_spram_tl #(
   input  wire  [     2:0] biu_size_i,     // transfer size
   input  wire  [     2:0] biu_type_i,     // burst type
   input  wire  [     2:0] biu_prot_i,     // protection
+  // Lock and write controls with input and return data.
   input  wire             biu_lock_i,
   input  wire             biu_we_i,
   input  wire  [XLEN-1:0] biu_d_i,
@@ -65,28 +70,40 @@ module peripheral_spram_tl #(
   output logic            biu_err_o       // transfer error
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Number of byte lanes, including any partial final lane.
   localparam BE_SIZE = (XLEN + 7) / 8;
+  // Low bit of the RAM word index in a byte address.
   localparam ADDR_LSB = $clog2(BE_SIZE);
 
-  // HPROT
-  localparam HPROT_OPCODE         = 4'b0000;
-  localparam HPROT_DATA           = 4'b0001;
-  localparam HPROT_USER           = 4'b0000;
-  localparam HPROT_PRIVILEGED     = 4'b0010;
+  // Transfer protection and caching attributes.
+  localparam HPROT_OPCODE = 4'b0000;
+  localparam HPROT_DATA = 4'b0001;
+  localparam HPROT_USER = 4'b0000;
+  localparam HPROT_PRIVILEGED = 4'b0010;
   localparam HPROT_NON_BUFFERABLE = 4'b0000;
-  localparam HPROT_BUFFERABLE     = 4'b0100;
-  localparam HPROT_NON_CACHEABLE  = 4'b0000;
-  localparam HPROT_CACHEABLE      = 4'b1000;
+  localparam HPROT_BUFFERABLE = 4'b0100;
+  localparam HPROT_NON_CACHEABLE = 4'b0000;
+  localparam HPROT_CACHEABLE = 4'b1000;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
+  // Burst mode and number of remaining beats.
+  logic [2:0] hburst;
+  logic [3:0] burst_cnt;
 
+  // Data enable and the delayed transfer acknowledgement.
+  logic data_ena;
+  logic data_ena_d;
+
+  // Memory request, write control, byte enables and data path.
+  logic               req_int;
+  logic               we_int;
+  logic [BE_SIZE-1:0] be_int;
+  logic [   PLEN-1:0] addr_int;
+  logic [   XLEN-1:0] data_i_int;
+  logic [   XLEN-1:0] data_o_int;
+
+  // Map supported BIU transfer sizes to their HSIZE encodings.
   function automatic [2:0] biu_size2hsize;
+    // Encoded BIU transfer size.
     input [2:0] size;
 
     case (size)
@@ -99,10 +116,13 @@ module peripheral_spram_tl #(
     endcase
   endfunction
 
+  // Shift the transfer mask to the addressed byte lane.
   function automatic [BE_SIZE-1:0] gen_be;
+    // Transfer size and starting byte address.
     input [2:0] hsize;
     input [PLEN-1:0] addr;
 
+    // Unshifted lane mask and address offset within the data word.
     logic [15:0] full_be;
     logic [ 3:0] addr_offset;
 
@@ -127,6 +147,7 @@ module peripheral_spram_tl #(
 
   // convert burst type to counter length (actually length -1)
   function automatic [3:0] biu_type2cnt;
+    // Burst code from the BIU request.
     input [2:0] biu_type;
 
     case (biu_type)
@@ -144,6 +165,7 @@ module peripheral_spram_tl #(
 
   // convert burst type to hburst
   function automatic [2:0] biu_type2hburst;
+    // BIU burst type to translate.
     input [2:0] biu_type;
 
     case (biu_type)
@@ -161,6 +183,7 @@ module peripheral_spram_tl #(
 
   // convert protection encoding
   function automatic [3:0] biu_prot2hprot;
+    // Packed BIU protection attributes.
     input [2:0] biu_prot;
 
     biu_prot2hprot = |(biu_prot & PROT_DATA) ? HPROT_DATA : HPROT_OPCODE;
@@ -170,8 +193,8 @@ module peripheral_spram_tl #(
 
   // calculate next burst address
   function automatic [PLEN-1:0] nxt_addr;
-    input [PLEN-1:0] addr;    // current address
-    input [     2:0] hburst;  // hburst
+    input [PLEN-1:0] addr;  // current address
+    input [2:0] hburst;  // hburst
 
     // next linear address
     if (XLEN == 32) begin
@@ -196,29 +219,8 @@ module peripheral_spram_tl #(
     endcase
   endfunction
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
-  logic [      2:0] hburst;
-  logic [      3:0] burst_cnt;
-
-  logic             data_ena;
-  logic             data_ena_d;
-
-  logic             req_int;
-  logic             we_int;
-  logic [BE_SIZE-1:0] be_int;
-  logic [   PLEN-1:0] addr_int;
-  logic [   XLEN-1:0] data_i_int;
-  logic [   XLEN-1:0] data_o_int;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
-  // State Machine
-  always @(posedge clk, negedge rst) begin
+  // Start a burst on a strobe and advance its address until the beat count expires.
+  always @(posedge clk, negedge rst) begin : p_burst_control
     if (~rst) begin
       data_ena  <= 1'b0;
       biu_err_o <= 1'b0;
@@ -242,8 +244,8 @@ module peripheral_spram_tl #(
           be_int    <= gen_be(biu_size2hsize(biu_size_i), biu_adri_i);
           hburst    <= biu_type2hburst(biu_type_i);
         end else begin
-          data_ena  <= 1'b0;
-          req_int   <= 1'b0;
+          data_ena <= 1'b0;
+          req_int  <= 1'b0;
         end
       end else begin  // continue burst
         data_ena  <= 1'b1;
@@ -253,8 +255,8 @@ module peripheral_spram_tl #(
     end
   end
 
-  // Data section
-  always @(posedge clk, negedge rst) begin
+  // Pipeline write data and the corresponding address for the memory interface.
+  always @(posedge clk, negedge rst) begin : p_data_stage
     if (~rst) begin
       data_o_int <= '0;
       biu_adro_o <= '0;
@@ -264,7 +266,8 @@ module peripheral_spram_tl #(
     end
   end
 
-  always @(posedge clk, negedge rst) begin
+  // Delay the transfer acknowledgement by one cycle relative to the data enable.
+  always @(posedge clk, negedge rst) begin : p_acknowledge
     if (~rst) begin
       data_ena_d <= 1'b0;
     end else begin
@@ -277,10 +280,11 @@ module peripheral_spram_tl #(
   assign biu_d_ack_o   = data_ena;
   assign biu_stb_ack_o = ~|burst_cnt & biu_stb_i & ~biu_err_o;
 
+  // Map the byte address to the configured width of the word index.
   peripheral_spram_generic_tl #(
     .PLEN(MEM_ABITS),
     .XLEN(XLEN)
-  ) spram_generic_tl (
+  ) u_memory (
     .rst(rst),
     .clk(clk),
 

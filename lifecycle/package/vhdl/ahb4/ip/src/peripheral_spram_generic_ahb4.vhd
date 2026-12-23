@@ -40,71 +40,78 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- Byte-writable word storage for the AHB4 RAM adapter.
 
 entity peripheral_spram_generic_ahb4 is
   generic (
+    -- Word address and data widths in bits.
     ABITS : integer := 10;
     DBITS : integer := 32
-    );
+  );
   port (
-    rst_ni : in std_logic;
-    clk_i  : in std_logic;
+    -- Clock and active-low reset inputs.
+    rst_ni : in    std_logic;
+    clk_i  : in    std_logic;
 
     -- Write side
-    waddr_i : in std_logic_vector(ABITS-1 downto 0);
-    din_i   : in std_logic_vector(DBITS-1 downto 0);
-    we_i    : in std_logic;
-    be_i    : in std_logic_vector((DBITS+7)/8-1 downto 0);
+    waddr_i : in    std_logic_vector(ABITS - 1 downto 0);
+    din_i   : in    std_logic_vector(DBITS - 1 downto 0);
+    we_i    : in    std_logic;
+    be_i    : in    std_logic_vector((DBITS + 7) / 8 - 1 downto 0);
 
     -- Read side
-    raddr_i : in  std_logic_vector(ABITS-1 downto 0);
-    dout_o  : out std_logic_vector(DBITS-1 downto 0)
-    );
-end peripheral_spram_generic_ahb4;
+    raddr_i : in    std_logic_vector(ABITS - 1 downto 0);
+    dout_o  : out   std_logic_vector(DBITS - 1 downto 0)
+  );
+end entity peripheral_spram_generic_ahb4;
+
+-- Write selected bytes on the rising edge and provide registered readback.
 
 architecture rtl of peripheral_spram_generic_ahb4 is
-  ------------------------------------------------------------------------------
-  -- Types
-  ------------------------------------------------------------------------------
-  type type_mem_array is array (2**ABITS-1 downto 0) of std_logic_vector(DBITS-1 downto 0);  -- memory array
 
-  ------------------------------------------------------------------------------
-  -- Variables
-  ------------------------------------------------------------------------------
-  signal mem_array : type_mem_array;    -- memory array
+  type mem_array_t is array (2 ** ABITS - 1 downto 0) of std_logic_vector(DBITS - 1 downto 0); -- memory array
+
+  signal mem_array : mem_array_t; -- memory array
 
 begin
-  ------------------------------------------------------------------------------
-  -- Module Body
-  ------------------------------------------------------------------------------
 
   -- write side
-  processing_0 : process (clk_i)
+  p_byte_write : process (clk_i)
   begin
+
     if (rising_edge(clk_i)) then
       if (we_i = '1') then
-        for i in 0 to (DBITS+7)/8 - 1 loop
+
+        for i in 0 to (DBITS + 7) / 8 - 1 loop
+
           if (be_i(i) = '1') then
-            if (i*8+8 > DBITS) then
-              mem_array(to_integer(unsigned(waddr_i)))(DBITS-1 downto i*8) <= din_i(DBITS-1 downto i*8);
+            if (i * 8 + 8 > DBITS) then
+              mem_array(to_integer(unsigned(waddr_i)))(DBITS - 1 downto i * 8) <= din_i(DBITS - 1 downto i * 8);
             else
-              mem_array(to_integer(unsigned(waddr_i)))(i*8+7 downto i*8) <= din_i(i*8+7 downto i*8);
+              mem_array(to_integer(unsigned(waddr_i)))(i * 8 + 7 downto i * 8) <= din_i(i * 8 + 7 downto i * 8);
             end if;
           end if;
+
         end loop;
+
       end if;
     end if;
-  end process;
+
+  end process p_byte_write;
 
   -- read side
 
   -- per Altera's recommendations. Prevents bypass logic
-  processing_1 : process (clk_i)
+  p_read_data : process (clk_i)
   begin
+
     if (rising_edge(clk_i)) then
       dout_o <= mem_array(to_integer(unsigned(raddr_i)));
     end if;
-  end process;
-end rtl;
+
+  end process p_read_data;
+
+end architecture rtl;

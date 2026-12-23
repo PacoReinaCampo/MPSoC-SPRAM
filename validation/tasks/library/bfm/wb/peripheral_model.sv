@@ -40,9 +40,13 @@
 
 import peripheral_wb_pkg::*;
 
+// Wishbone signal bundle and self-checking bus tasks.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic wb_clk_i
 );
+
+  // Reset, request fields and response signals.
   logic                     wb_rst_i;
   logic [WB_ADDR_WIDTH-1:0] wb_adr_i;
   logic [WB_DATA_WIDTH-1:0] wb_dat_i;
@@ -57,6 +61,7 @@ interface peripheral_design_if (
   logic                     wb_err_o;
   logic                     wb_rty_o;
 
+  // Drive idle values and release reset after two falling clock edges.
   task automatic reset_bus;
     wb_rst_i = 1'b1;
     wb_adr_i = '0;
@@ -72,13 +77,13 @@ interface peripheral_design_if (
     @(negedge wb_clk_i);
   endtask
 
-  task automatic wb_access(
-    input logic [WB_ADDR_WIDTH-1:0] addr,
-    input logic [WB_DATA_WIDTH-1:0] value,
-    input logic [ WB_SEL_WIDTH-1:0] sel,
-    input logic                     we,
-    input bit                       expect_err
-  );
+  // Issue a classic cycle and check acknowledgement, errors and read data.
+  task automatic wb_access(input logic [WB_ADDR_WIDTH-1:0] addr,  // Byte address.
+                           input logic [WB_DATA_WIDTH-1:0] value,  // Write or expected read data.
+                           input logic [WB_SEL_WIDTH-1:0] sel,  // Enabled lanes.
+                           input logic we,  // Write direction.
+                           input bit expect_err);
+    // Count wait cycles and track completion.
     int cycles;
     bit done;
 
@@ -117,14 +122,14 @@ interface peripheral_design_if (
     @(posedge wb_clk_i);
   endtask
 
-  task automatic wb_burst_beat(
-    input logic [WB_ADDR_WIDTH-1:0] addr,
-    input logic [WB_DATA_WIDTH-1:0] value,
-    input logic [ WB_SEL_WIDTH-1:0] sel,
-    input logic                     we,
-    input logic [              2:0] cti,
-    input logic [              1:0] bte
-  );
+  // Check one burst beat while keeping the bus cycle active.
+  task automatic wb_burst_beat(input logic [WB_ADDR_WIDTH-1:0] addr,  // Byte address.
+                               input logic [WB_DATA_WIDTH-1:0] value,  // Write or expected read data.
+                               input logic [WB_SEL_WIDTH-1:0] sel,  // Enabled lanes.
+                               input logic we,  // Write direction.
+                               input logic [2:0] cti,  // Cycle type.
+                               input logic [1:0] bte);
+    // Count wait cycles and track completion.
     int cycles;
     bit done;
 
@@ -153,6 +158,7 @@ interface peripheral_design_if (
     if (!done) $fatal(1, "WB burst timeout at %h", addr);
   endtask
 
+  // Release the bus after the last burst beat.
   task automatic wb_burst_end;
     @(negedge wb_clk_i);
     wb_cyc_i = 1'b0;
@@ -162,42 +168,47 @@ interface peripheral_design_if (
     @(posedge wb_clk_i);
   endtask
 
+  // Run directed transfers and check the response to an unmapped address.
   task automatic run;
-    reset_bus();
+    begin : blk_reset
+      // Return the bus to idle before the first transfer.
+      reset_bus();
+    end
+
     // Classic single-cycle write/read
     wb_access(32'h0000_0004, 32'h1234_5678, 4'b1111, WRITE, 1'b0);
     wb_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, WRITE, 1'b0);
-    wb_access(32'h0000_0004, 32'h1234_5678, 4'b1111, READ,  1'b0);
-    wb_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, READ,  1'b0);
+    wb_access(32'h0000_0004, 32'h1234_5678, 4'b1111, READ, 1'b0);
+    wb_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, READ, 1'b0);
     // Partial byte-select write
     wb_access(32'h0000_0004, 32'h00de_ad00, 4'b0110, WRITE, 1'b0);
-    wb_access(32'h0000_0004, 32'h12de_ad78, 4'b1111, READ,  1'b0);
+    wb_access(32'h0000_0004, 32'h12de_ad78, 4'b1111, READ, 1'b0);
     // Constant-address burst (CTI_CONST_BURST -> CTI_END_OF_BURST)
-    wb_burst_beat(32'h0000_000c, 32'h1111_2222, 4'b1111, WRITE, CTI_CONST_BURST,  BTE_LINEAR);
+    wb_burst_beat(32'h0000_000c, 32'h1111_2222, 4'b1111, WRITE, CTI_CONST_BURST, BTE_LINEAR);
     wb_burst_beat(32'h0000_000c, 32'h3333_4444, 4'b1111, WRITE, CTI_END_OF_BURST, BTE_LINEAR);
     wb_burst_end();
-    wb_access(32'h0000_000c, 32'h3333_4444, 4'b1111, READ,  1'b0);
+    wb_access(32'h0000_000c, 32'h3333_4444, 4'b1111, READ, 1'b0);
     // Linear incrementing burst write/read (CTI_INC_BURST + BTE_LINEAR)
-    wb_burst_beat(32'h0000_0010, 32'ha0a0_0001, 4'b1111, WRITE, CTI_INC_BURST,    BTE_LINEAR);
-    wb_burst_beat(32'h0000_0014, 32'ha0a0_0002, 4'b1111, WRITE, CTI_INC_BURST,    BTE_LINEAR);
+    wb_burst_beat(32'h0000_0010, 32'ha0a0_0001, 4'b1111, WRITE, CTI_INC_BURST, BTE_LINEAR);
+    wb_burst_beat(32'h0000_0014, 32'ha0a0_0002, 4'b1111, WRITE, CTI_INC_BURST, BTE_LINEAR);
     wb_burst_beat(32'h0000_0018, 32'ha0a0_0003, 4'b1111, WRITE, CTI_END_OF_BURST, BTE_LINEAR);
     wb_burst_end();
-    wb_burst_beat(32'h0000_0010, 32'ha0a0_0001, 4'b1111, READ,  CTI_INC_BURST,    BTE_LINEAR);
-    wb_burst_beat(32'h0000_0014, 32'ha0a0_0002, 4'b1111, READ,  CTI_INC_BURST,    BTE_LINEAR);
-    wb_burst_beat(32'h0000_0018, 32'ha0a0_0003, 4'b1111, READ,  CTI_END_OF_BURST, BTE_LINEAR);
+    wb_burst_beat(32'h0000_0010, 32'ha0a0_0001, 4'b1111, READ, CTI_INC_BURST, BTE_LINEAR);
+    wb_burst_beat(32'h0000_0014, 32'ha0a0_0002, 4'b1111, READ, CTI_INC_BURST, BTE_LINEAR);
+    wb_burst_beat(32'h0000_0018, 32'ha0a0_0003, 4'b1111, READ, CTI_END_OF_BURST, BTE_LINEAR);
     wb_burst_end();
     // Wrap-4 incrementing burst write/read (CTI_INC_BURST + BTE_WRAP_4)
-    wb_burst_beat(32'h0000_0028, 32'hb0b0_0002, 4'b1111, WRITE, CTI_INC_BURST,    BTE_WRAP_4);
-    wb_burst_beat(32'h0000_002c, 32'hb0b0_0003, 4'b1111, WRITE, CTI_INC_BURST,    BTE_WRAP_4);
-    wb_burst_beat(32'h0000_0020, 32'hb0b0_0000, 4'b1111, WRITE, CTI_INC_BURST,    BTE_WRAP_4);
+    wb_burst_beat(32'h0000_0028, 32'hb0b0_0002, 4'b1111, WRITE, CTI_INC_BURST, BTE_WRAP_4);
+    wb_burst_beat(32'h0000_002c, 32'hb0b0_0003, 4'b1111, WRITE, CTI_INC_BURST, BTE_WRAP_4);
+    wb_burst_beat(32'h0000_0020, 32'hb0b0_0000, 4'b1111, WRITE, CTI_INC_BURST, BTE_WRAP_4);
     wb_burst_beat(32'h0000_0024, 32'hb0b0_0001, 4'b1111, WRITE, CTI_END_OF_BURST, BTE_WRAP_4);
     wb_burst_end();
-    wb_burst_beat(32'h0000_0028, 32'hb0b0_0002, 4'b1111, READ,  CTI_INC_BURST,    BTE_WRAP_4);
-    wb_burst_beat(32'h0000_002c, 32'hb0b0_0003, 4'b1111, READ,  CTI_INC_BURST,    BTE_WRAP_4);
-    wb_burst_beat(32'h0000_0020, 32'hb0b0_0000, 4'b1111, READ,  CTI_INC_BURST,    BTE_WRAP_4);
-    wb_burst_beat(32'h0000_0024, 32'hb0b0_0001, 4'b1111, READ,  CTI_END_OF_BURST, BTE_WRAP_4);
+    wb_burst_beat(32'h0000_0028, 32'hb0b0_0002, 4'b1111, READ, CTI_INC_BURST, BTE_WRAP_4);
+    wb_burst_beat(32'h0000_002c, 32'hb0b0_0003, 4'b1111, READ, CTI_INC_BURST, BTE_WRAP_4);
+    wb_burst_beat(32'h0000_0020, 32'hb0b0_0000, 4'b1111, READ, CTI_INC_BURST, BTE_WRAP_4);
+    wb_burst_beat(32'h0000_0024, 32'hb0b0_0001, 4'b1111, READ, CTI_END_OF_BURST, BTE_WRAP_4);
     wb_burst_end();
     // Out-of-range error check
-    wb_access(32'h0000_0400, 32'h0000_0000, 4'b1111, READ,  1'b1);
+    wb_access(32'h0000_0400, 32'h0000_0000, 4'b1111, READ, 1'b1);
   endtask
 endinterface

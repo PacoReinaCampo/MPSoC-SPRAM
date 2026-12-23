@@ -40,71 +40,81 @@
 --   Francisco Javier Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- Byte-writable word storage for the TileLink RAM adapter.
 
 entity peripheral_spram_generic_tl is
   generic (
+    -- Address and data widths for the memory interface.
     PLEN : integer := 10;
     XLEN : integer := 64
-    );
+  );
   port (
-    rst : in std_logic;
-    clk : in std_logic;
+    -- Clock and active-low reset inputs.
+    rst : in    std_logic;
+    clk : in    std_logic;
 
-    req_i  : in  std_logic;
-    we_i   : in  std_logic;
-    be_i   : in  std_logic_vector((XLEN+7)/8-1 downto 0);
-    addr_i : in  std_logic_vector(PLEN-1 downto 0);
-    data_i : in  std_logic_vector(XLEN-1 downto 0);
-    data_o : out std_logic_vector(XLEN-1 downto 0)
-    );
-end peripheral_spram_generic_tl;
+    -- Write qualification and byte selection.
+    req_i  : in    std_logic;
+    we_i   : in    std_logic;
+    be_i   : in    std_logic_vector((XLEN + 7) / 8 - 1 downto 0);
+    addr_i : in    std_logic_vector(PLEN - 1 downto 0);
+    data_i : in    std_logic_vector(XLEN - 1 downto 0);
+    data_o : out   std_logic_vector(XLEN - 1 downto 0)
+  );
+end entity peripheral_spram_generic_tl;
+
+-- Write selected bytes on the rising edge and provide registered readback.
 
 architecture rtl of peripheral_spram_generic_tl is
-  ------------------------------------------------------------------------------
-  -- Types
-  ------------------------------------------------------------------------------
-  type type_memory_array is array (2**PLEN-1 downto 0) of std_logic_vector(XLEN-1 downto 0);
 
-  ------------------------------------------------------------------------------
-  -- Variables
-  ------------------------------------------------------------------------------
+  -- Storage indexed by the memory word address.
+
+  type memory_array_t is array (2 ** PLEN - 1 downto 0) of std_logic_vector(XLEN - 1 downto 0);
+
   -- Memory Array
-  signal memory_array : type_memory_array;
+  signal memory_array : memory_array_t;
 
 begin
-  ------------------------------------------------------------------------------
-  -- Module Body
-  ------------------------------------------------------------------------------
 
   -- write side
-  processing_0 : process (clk)
+  p_byte_write : process (clk)
   begin
+
     if (rising_edge(clk)) then
       if (req_i = '1' and we_i = '1') then
-        for i in 0 to (XLEN+7)/8 - 1 loop
+
+        for i in 0 to (XLEN + 7) / 8 - 1 loop
+
           if (be_i(i) = '1') then
-            if (i*8+8 > XLEN) then
-              memory_array(to_integer(unsigned(addr_i)))(XLEN-1 downto i*8) <= data_i(XLEN-1 downto i*8);
+            if (i * 8 + 8 > XLEN) then
+              memory_array(to_integer(unsigned(addr_i)))(XLEN - 1 downto i * 8) <= data_i(XLEN - 1 downto i * 8);
             else
-              memory_array(to_integer(unsigned(addr_i)))(i*8+7 downto i*8) <= data_i(i*8+7 downto i*8);
+              memory_array(to_integer(unsigned(addr_i)))(i * 8 + 7 downto i * 8) <= data_i(i * 8 + 7 downto i * 8);
             end if;
           end if;
+
         end loop;
+
       end if;
     end if;
-  end process;
+
+  end process p_byte_write;
 
   -- read side
 
   -- per Altera's recommendations. Prevents bypass logic
-  processing_1 : process (clk, rst)
+  p_read_data : process (clk, rst)
   begin
+
     if (rst = '0') then
       data_o <= (others => '0');
     elsif (rising_edge(clk)) then
       data_o <= memory_array(to_integer(unsigned(addr_i)));
     end if;
-  end process;
-end rtl;
+
+  end process p_read_data;
+
+end architecture rtl;

@@ -38,28 +38,33 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the bus agent to the reference scoreboard.
 class peripheral_environment;
-  peripheral_agent      agent;
-  peripheral_scoreboard scoreboard;
+  // Bus agent and the scoreboard that receives its observations.
+  peripheral_agent                  agent;
+  peripheral_scoreboard             scoreboard;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(virtual peripheral_design_if vif);
+  // Share one observation mailbox between the agent and scoreboard.
+  function new(  /* Shared bus interface. */ input virtual peripheral_design_if vif);
     monitor_to_scoreboard = new();
-    agent      = new(vif, monitor_to_scoreboard);
-    scoreboard = new(monitor_to_scoreboard);
+    agent                 = new(vif, monitor_to_scoreboard);
+    scoreboard            = new(monitor_to_scoreboard);
   endfunction
 
+  // Wait for the expected comparison count before checking the error total.
   task run();
+    // Total number of observations required before finishing.
     int expected_total;
     expected_total = 2 * agent.generator.count + 1;
-    fork
+    // Run the agent and scoreboard while waiting for completion.
+    fork : blk_test_workers
       agent.run();
       scoreboard.run();
     join_none
 
     wait (scoreboard.compare_cnt == expected_total);
-    if (scoreboard.errors != 0)
-      $fatal(1, "Peripheral classes TL FAILED (%0d errors)", scoreboard.errors);
+    if (scoreboard.errors != 0) $fatal(1, "Peripheral classes TL FAILED (%0d errors)", scoreboard.errors);
     $display("Peripheral classes TL template PASS (%0d transactions)", scoreboard.compare_cnt);
     $finish;
   endtask

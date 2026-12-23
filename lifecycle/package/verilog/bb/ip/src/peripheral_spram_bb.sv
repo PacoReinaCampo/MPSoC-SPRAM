@@ -46,10 +46,12 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 // BackBone Bus 16-bit Single-Port RAM
+// Decode BackBone word addresses and return zero outside the selected read window.
 module peripheral_spram_bb #(
+  // Base byte address, memory size in bytes and port widths.
   parameter [14:0] BASE_ADDR = peripheral_bb_pkg::BB_BASE_ADDR,  // Peripheral base byte address
   parameter        MEM_SIZE  = 256,                              // Memory size in bytes
-  parameter        AW        = $clog2(MEM_SIZE/2),               // Word address width
+  parameter        AW        = $clog2(MEM_SIZE / 2),             // Word address width
   parameter        DW        = peripheral_bb_pkg::BB_DATA_WIDTH  // Data bus width (16-bit)
 ) (
   output [peripheral_bb_pkg::BB_DATA_WIDTH-1:0] per_dout,  // Peripheral data output
@@ -61,21 +63,16 @@ module peripheral_spram_bb #(
   input                                         puc_rst    // Main system reset (high active)
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Use the peripheral package widths for address, data and byte enables.
   localparam BB_ADDR_WIDTH = peripheral_bb_pkg::BB_ADDR_WIDTH;
   localparam BB_DATA_WIDTH = peripheral_bb_pkg::BB_DATA_WIDTH;
-  localparam BB_WE_WIDTH   = peripheral_bb_pkg::BB_WE_WIDTH;
+  localparam BB_WE_WIDTH = peripheral_bb_pkg::BB_WE_WIDTH;
 
+  // Convert the base byte address and window length to 16-bit words.
   localparam [BB_ADDR_WIDTH-1:0] BASE_WORD = BASE_ADDR[14:1];
-  localparam                     MEM_WORDS = MEM_SIZE / 2;
+  localparam MEM_WORDS = MEM_SIZE / 2;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Decode the selected word and derive the read and write enables.
   wire                     reg_sel;
   wire [BB_ADDR_WIDTH-1:0] word_offset;
   wire [           AW-1:0] mem_addr;
@@ -84,26 +81,22 @@ module peripheral_spram_bb #(
   wire                     reg_rd;
   wire [           DW-1:0] mem_dout;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
   // 1) Address decoder
   assign reg_sel     = per_en & (per_addr >= BASE_WORD) & (per_addr < (BASE_WORD + MEM_WORDS[BB_ADDR_WIDTH-1:0]));
   assign word_offset = per_addr - BASE_WORD;
   assign mem_addr    = word_offset[AW-1:0];
 
   // 2) Read / byte-lane write enables
-  assign reg_read    = ~(|per_we);
-  assign reg_we      = {reg_sel & per_we[1], reg_sel & per_we[0]};
-  assign reg_rd      = reg_sel & reg_read;
+  assign reg_read = ~(|per_we);
+  assign reg_we   = {reg_sel & per_we[1], reg_sel & per_we[0]};
+  assign reg_rd   = reg_sel & reg_read;
 
   // 3) Generic 16-bit SPRAM storage
   peripheral_spram_generic_bb #(
     .AW      (AW),
     .DW      (DW),
     .MEM_SIZE(MEM_SIZE)
-  ) spram_generic_bb (
+  ) u_memory (
     .clk    (mclk),
     .puc_rst(puc_rst),
     .we     (reg_we),

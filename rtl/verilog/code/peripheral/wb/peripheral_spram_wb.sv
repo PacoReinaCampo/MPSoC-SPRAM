@@ -39,6 +39,7 @@
 //   Olof Kindgren <olof.kindgren@gmail.com>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Map Wishbone byte addresses to words and acknowledge classic or burst cycles.
 module peripheral_spram_wb #(
   // Memory parameters
   parameter DEPTH   = 256,
@@ -48,9 +49,11 @@ module peripheral_spram_wb #(
   parameter DW = 32,
   parameter AW = $clog2(DEPTH)
 ) (
+  // Rising-edge bus clock and active-high reset.
   input wb_clk_i,
   input wb_rst_i,
 
+  // Byte address, write data, lane selects and bus cycle qualifiers.
   input [AW-1:0] wb_adr_i,
   input [DW-1:0] wb_dat_i,
   input [   3:0] wb_sel_i,
@@ -60,43 +63,57 @@ module peripheral_spram_wb #(
   input          wb_cyc_i,
   input          wb_stb_i,
 
+  // Slave completion status and returned read word.
   output reg          wb_ack_o,
   output              wb_err_o,
   output     [DW-1:0] wb_dat_o
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Internal cycle classification flags.
   localparam CLASSIC_CYCLE = 1'b0;
   localparam BURST_CYCLE = 1'b1;
 
+  // Direction encoded by the write enable.
   localparam READ = 1'b0;
   localparam WRITE = 1'b1;
 
+  // Cycle type indicators, including the final burst beat.
   localparam [2:0] CTI_CLASSIC = 3'b000;
   localparam [2:0] CTI_CONST_BURST = 3'b001;
   localparam [2:0] CTI_INC_BURST = 3'b010;
   localparam [2:0] CTI_END_OF_BURST = 3'b111;
 
+  // Burst extension codes select linear or wrapping addresses.
   localparam [1:0] BTE_LINEAR = 2'd0;
   localparam [1:0] BTE_WRAP_4 = 2'd1;
   localparam [1:0] BTE_WRAP_8 = 2'd2;
   localparam [1:0] BTE_WRAP_16 = 2'd3;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
+  // Burst address pipeline, transfer status and write qualification.
+  reg  [AW-1:0] adr_r;
+  // Combinational address and bus transaction validity.
+  wire [AW-1:0] next_adr;
+  wire          valid;
+  // Delayed qualifiers distinguish the first beat of the next cycle.
+  reg           valid_r;
+  reg           is_last_r;
+  // Select the bus address or the next burst address and qualify writes.
+  wire          new_cycle;
+  wire [AW-1:0] adr;
+  wire          ram_we;
 
+  // Distinguish a classic cycle from a burst.
   function get_cycle_type;
+    // Wishbone cycle type indicator.
     input [2:0] cti;
     begin
       get_cycle_type = (cti === CTI_CLASSIC) ? CLASSIC_CYCLE : BURST_CYCLE;
     end
   endfunction
 
+  // Identify cycles that finish the current transfer.
   function wb_is_last;
+    // Cycle type indicator of the current beat.
     input [2:0] cti;
     begin
       case (cti)
@@ -109,16 +126,21 @@ module peripheral_spram_wb #(
     end
   endfunction
 
+  // Compute the next byte address with linear or wrapping progression.
   function [31:0] wb_next_adr;
+    // Current byte address, cycle type and burst extension.
     input [31:0] adr_i;
     input [2:0] cti_i;
     input [1:0] bte_i;
 
+    // Bus data width in bits.
     input integer dw;
 
-    reg     [31:0] adr;
+    // Word index after removing the byte offset.
+    reg [31:0] adr;
 
-    integer        shift;
+    // Number of low address bits to remove.
+    integer shift;
     begin
       if (dw == 64) begin
         shift = 3;
@@ -141,36 +163,21 @@ module peripheral_spram_wb #(
     end
   endfunction
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
-  reg  [AW-1:0] adr_r;
-  wire [AW-1:0] next_adr;
-  wire          valid;
-  reg           valid_r;
-  reg           is_last_r;
-  wire          new_cycle;
-  wire [AW-1:0] adr;
-  wire          ram_we;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
   assign valid = wb_cyc_i & wb_stb_i;
 
-  always @(posedge wb_clk_i) begin
+  // Remember the previous cycle type to detect a new burst.
+  always @(posedge wb_clk_i) begin : p_last_beat
     is_last_r <= wb_is_last(wb_cti_i);
   end
 
   assign new_cycle = (valid & !valid_r) | is_last_r;
 
-  assign next_adr  = wb_next_adr(adr_r, wb_cti_i, wb_bte_i, DW);
+  assign next_adr = wb_next_adr(adr_r, wb_cti_i, wb_bte_i, DW);
 
-  assign adr       = new_cycle ? wb_adr_i : next_adr;
+  assign adr = new_cycle ? wb_adr_i : next_adr;
 
-  always @(posedge wb_clk_i) begin
+  // Advance the address and acknowledgement pipeline with synchronous reset.
+  always @(posedge wb_clk_i) begin : p_cycle_response
     adr_r    <= adr;
     valid_r  <= valid;
     // Ack generation
@@ -182,18 +189,19 @@ module peripheral_spram_wb #(
     end
   end
 
-  assign ram_we   = wb_we_i & valid & wb_ack_o;
+  assign ram_we = wb_we_i & valid & wb_ack_o;
 
-  // TO-DO:ck for burst address errors
+  // This interface does not report burst address errors.
   assign wb_err_o = 1'b0;
 
+  // Drop the two byte offset bits and apply the acknowledged lane strobes.
   peripheral_spram_generic_wb #(
     .DEPTH  (DEPTH / 4),
     .MEMFILE(MEMFILE),
 
     .AW($clog2(DEPTH / 4)),
     .DW(DW)
-  ) ram0 (
+  ) u_memory (
     .clk  (wb_clk_i),
     .we   ({4{ram_we}} & wb_sel_i),
     .din  (wb_dat_i),

@@ -38,45 +38,47 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the fixed-width Vivado IP pins to the BIU RAM controller.
 module peripheral_spram_tl_verilog (
   // Common and peripheral signals
-  input  wire         rst,
-  input  wire         clk,
+  input wire rst,
+  input wire clk,
 
   // BIU slave interface
-  input  wire         s_biu_stb,
-  output wire         s_biu_stb_ack,
-  output wire         s_biu_d_ack,
-  input  wire [ 63:0] s_biu_d,
-  input  wire [ 63:0] s_biu_adri,
-  output wire [ 63:0] s_biu_adro,
-  input  wire [  2:0] s_biu_size,
-  input  wire [  2:0] s_biu_type,
-  input  wire [  2:0] s_biu_prot,
-  input  wire         s_biu_lock,
-  input  wire         s_biu_we,
-  output wire [ 63:0] s_biu_q,
-  output wire         s_biu_ack,
-  output wire         s_biu_err
+  input  wire        s_biu_stb,
+  output wire        s_biu_stb_ack,
+  output wire        s_biu_d_ack,
+  input  wire [63:0] s_biu_d,
+  input  wire [63:0] s_biu_adri,
+  output wire [63:0] s_biu_adro,
+  input  wire [ 2:0] s_biu_size,
+  input  wire [ 2:0] s_biu_type,
+  input  wire [ 2:0] s_biu_prot,
+  input  wire        s_biu_lock,
+  input  wire        s_biu_we,
+  output wire [63:0] s_biu_q,
+  output wire        s_biu_ack,
+  output wire        s_biu_err
 );
 
+  // Connect the packaged bus signals to the memory controller.
   peripheral_spram_tl u_peripheral (
-    .rst                    (rst),
-    .clk                    (clk),
-    .biu_stb_i              (s_biu_stb),
-    .biu_stb_ack_o          (s_biu_stb_ack),
-    .biu_d_ack_o            (s_biu_d_ack),
-    .biu_d_i                (s_biu_d),
-    .biu_adri_i             (s_biu_adri),
-    .biu_adro_o             (s_biu_adro),
-    .biu_size_i             (s_biu_size),
-    .biu_type_i             (s_biu_type),
-    .biu_prot_i             (s_biu_prot),
-    .biu_lock_i             (s_biu_lock),
-    .biu_we_i               (s_biu_we),
-    .biu_q_o                (s_biu_q),
-    .biu_ack_o              (s_biu_ack),
-    .biu_err_o              (s_biu_err)
+    .rst          (rst),
+    .clk          (clk),
+    .biu_stb_i    (s_biu_stb),
+    .biu_stb_ack_o(s_biu_stb_ack),
+    .biu_d_ack_o  (s_biu_d_ack),
+    .biu_d_i      (s_biu_d),
+    .biu_adri_i   (s_biu_adri),
+    .biu_adro_o   (s_biu_adro),
+    .biu_size_i   (s_biu_size),
+    .biu_type_i   (s_biu_type),
+    .biu_prot_i   (s_biu_prot),
+    .biu_lock_i   (s_biu_lock),
+    .biu_we_i     (s_biu_we),
+    .biu_q_o      (s_biu_q),
+    .biu_ack_o    (s_biu_ack),
+    .biu_err_o    (s_biu_err)
   );
 
 endmodule

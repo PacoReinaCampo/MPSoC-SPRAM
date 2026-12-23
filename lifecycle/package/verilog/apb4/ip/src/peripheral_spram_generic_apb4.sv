@@ -38,55 +38,56 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Use one address for synchronous reads and byte-enabled writes.
 module peripheral_spram_generic_apb4 #(
+  // Word index and data widths in bits.
   parameter ABITS = 10,
   parameter DBITS = 32
 ) (
+  // Rising-edge clock and active-low asynchronous output reset.
   input rst_ni,
   input clk_i,
 
+  // Request and write qualifiers for the memory port.
   input                   req_i,
   input                   we_i,
   input [(DBITS+7)/8-1:0] be_i,
 
+  // Word index and input data for the memory port.
   input      [ABITS-1:0] addr_i,
   input      [DBITS-1:0] din_i,
   output reg [DBITS-1:0] dout_o
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
-  genvar i;
+  // Elaboration index of the independently writable byte.
+  genvar byte_lane;
 
   logic [DBITS-1:0] mem_array[2**ABITS -1:0];  // memory array
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
-  // write side
   generate
-    for (i = 0; i < (DBITS + 7) / 8; i = i + 1) begin : write
-      if (i * 8 + 8 > DBITS) begin
-        always @(posedge clk_i) begin
-          if (req_i && we_i && be_i[i]) begin
-            mem_array[addr_i][DBITS-1:i*8] <= din_i[DBITS-1:i*8];
+    // Generate independent writes for each byte lane.
+    for (byte_lane = 0; byte_lane < (DBITS + 7) / 8; byte_lane = byte_lane + 1) begin : gen_byte_lanes
+      // Restrict the part select when the lane extends beyond the word.
+      if (byte_lane * 8 + 8 > DBITS) begin : gen_partial_byte
+        // Update only the implemented bits of the final byte lane.
+        always @(posedge clk_i) begin : p_write_tail
+          if (req_i && we_i && be_i[byte_lane]) begin
+            mem_array[addr_i][DBITS-1:byte_lane*8] <= din_i[DBITS-1:byte_lane*8];
           end
         end
-      end else begin
-        always @(posedge clk_i) begin
-          if (req_i && we_i && be_i[i]) begin
-            mem_array[addr_i][i*8+:8] <= din_i[i*8+:8];
+      end else begin : gen_full_byte  // All eight bits are present.
+        // Commit the selected byte on the rising edge.
+        always @(posedge clk_i) begin : p_write_byte
+          if (req_i && we_i && be_i[byte_lane]) begin
+            mem_array[addr_i][byte_lane*8+:8] <= din_i[byte_lane*8+:8];
           end
         end
       end
     end
   endgenerate
 
-  // read side
-  always @(posedge clk_i or negedge rst_ni) begin
+  // Clear the output asynchronously and update it only on a read request.
+  always @(posedge clk_i or negedge rst_ni) begin : p_read_data
     if (~rst_ni) begin
       dout_o <= '0;
     end else if (req_i && !we_i) begin

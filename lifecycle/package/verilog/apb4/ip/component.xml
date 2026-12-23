@@ -98,7 +98,7 @@
             <spirit:name>RST</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
-            <spirit:name>PRESETn</spirit:name>
+            <spirit:name>preset_n</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
       </spirit:portMaps>
@@ -120,7 +120,7 @@
             <spirit:name>CLK</spirit:name>
           </spirit:logicalPort>
           <spirit:physicalPort>
-            <spirit:name>PCLK</spirit:name>
+            <spirit:name>pclk</spirit:name>
           </spirit:physicalPort>
         </spirit:portMap>
       </spirit:portMaps>
@@ -198,7 +198,7 @@
     </spirit:views>
     <spirit:ports>
       <spirit:port>
-        <spirit:name>PRESETn</spirit:name>
+        <spirit:name>preset_n</spirit:name>
         <spirit:wire>
           <spirit:direction>in</spirit:direction>
           <spirit:wireTypeDefs>
@@ -211,7 +211,7 @@
         </spirit:wire>
       </spirit:port>
       <spirit:port>
-        <spirit:name>PCLK</spirit:name>
+        <spirit:name>pclk</spirit:name>
         <spirit:wire>
           <spirit:direction>in</spirit:direction>
           <spirit:wireTypeDefs>

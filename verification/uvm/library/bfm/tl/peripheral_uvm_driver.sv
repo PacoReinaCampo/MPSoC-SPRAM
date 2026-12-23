@@ -38,44 +38,52 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Convert each transaction into a bus transfer.
 class peripheral_uvm_driver extends uvm_driver #(peripheral_uvm_sequence_item);
   `uvm_component_utils(peripheral_uvm_driver)
+  // Drive requests through the configured interface.
   virtual peripheral_design_if vif;
 
-  function new(string name = "peripheral_uvm_driver", uvm_component parent = null);
+  // Register the component with its parent.
+  function new(input string name = "peripheral_uvm_driver",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  // Require the virtual interface configured by the testbench.
+  function void build_phase(  /* Current UVM phase. */ input uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
       `uvm_fatal(get_type_name(), "Virtual interface not set")
   endfunction
 
-  task run_phase(uvm_phase phase);
+  // Drive each request and wait for its bus response.
+  task run_phase(  /* Current UVM phase. */ input uvm_phase phase);
+    // Current request from the stimulus source.
     peripheral_uvm_sequence_item tr;
     forever begin
       seq_item_port.get_next_item(tr);
       @(negedge vif.clk);
-      vif.a_valid   = 1'b1;
-      vif.a_opcode  = tr.is_write ? ((tr.strb == 4'b1111) ? TL_A_PUT_FULL_DATA : TL_A_PUT_PARTIAL_DATA) : TL_A_GET;
-      vif.a_param   = 3'd0;
-      vif.a_size    = 2'd2;
-      vif.a_source  = tr.addr[5:2];
+      vif.a_valid = 1'b1;
+      vif.a_opcode = tr.is_write ? ((tr.strb == 4'b1111) ? OPCODE_TL_A_PUT_FULL_DATA : OPCODE_TL_A_PUT_PARTIAL_DATA) :
+        OPCODE_TL_A_GET;
+      vif.a_param = 3'd0;
+      vif.a_size = 2'd2;
+      vif.a_source = tr.addr[5:2];
       vif.a_address = tr.addr;
-      vif.a_mask    = tr.is_write ? tr.strb : 4'b1111;
-      vif.a_data    = tr.wdata;
+      vif.a_mask = tr.is_write ? tr.strb : 4'b1111;
+      vif.a_data = tr.wdata;
       vif.a_corrupt = 1'b0;
-      vif.d_ready   = 1'b1;
+      vif.d_ready = 1'b1;
       @(posedge vif.clk);
       while (vif.a_ready !== 1'b1) @(posedge vif.clk);
 
       @(negedge vif.clk);
-      vif.a_valid   = 1'b0;
+      vif.a_valid = 1'b0;
       @(posedge vif.clk);
       while (vif.d_valid !== 1'b1) @(posedge vif.clk);
       @(negedge vif.clk);
-      vif.d_ready   = 1'b0;
+      vif.d_ready = 1'b0;
       seq_item_port.item_done();
     end
   endtask

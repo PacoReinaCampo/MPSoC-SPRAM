@@ -40,29 +40,37 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_bb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_bb_pkg.all;
+
+-- Master interface for the BackBone bus functional model.
 
 entity peripheral_bfm_master_bb is
   port (
     -- Global Signals
-    mclk    : in std_logic;  -- Main system clock
-    puc_rst : in std_logic;  -- Main system reset (high active)
+    mclk    : in    std_logic; -- Main system clock
+    puc_rst : in    std_logic; -- Main system reset (high active)
 
     -- BackBone Bus (Master side)
-    per_addr : out std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);  -- Peripheral address (14-bit word address)
-    per_din  : out std_logic_vector(BB_DATA_WIDTH - 1 downto 0);  -- Peripheral data output to slave
-    per_en   : out std_logic;                                     -- Peripheral enable (high active)
-    per_we   : out std_logic_vector(BB_WE_WIDTH - 1 downto 0);    -- Peripheral write enable (high active, byte strobes)
-    per_dout : in  std_logic_vector(BB_DATA_WIDTH - 1 downto 0)   -- Peripheral data input from slave
+    per_addr : out   std_logic_vector(BB_ADDR_WIDTH - 1 downto 0); -- Peripheral address (14-bit word address)
+    per_din  : out   std_logic_vector(BB_DATA_WIDTH - 1 downto 0); -- Peripheral data output to slave
+    per_en   : out   std_logic;                                    -- Peripheral enable (high active)
+    per_we   : out   std_logic_vector(BB_WE_WIDTH - 1 downto 0);   -- Active-high byte write enables
+    per_dout : in    std_logic_vector(BB_DATA_WIDTH - 1 downto 0)  -- Peripheral data input from slave
   );
-end peripheral_bfm_master_bb;
+end entity peripheral_bfm_master_bb;
+
+-- Drive idle outputs on reset.
 
 architecture rtl of peripheral_bfm_master_bb is
+
 begin
-  process (mclk, puc_rst)
+
+  -- Clear the bus outputs on reset and otherwise retain their values.
+  p_reset_outputs : process (mclk, puc_rst)
   begin
+
     if puc_rst = '1' then
       per_addr <= (others => '0');
       per_din  <= (others => '0');
@@ -71,5 +79,7 @@ begin
     elsif rising_edge(mclk) then
       null;
     end if;
-  end process;
-end rtl;
+
+  end process p_reset_outputs;
+
+end architecture rtl;

@@ -38,20 +38,26 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Issue write and readback pairs followed by an unmapped read.
 class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_item);
   `uvm_object_utils(peripheral_uvm_sequence)
+  // Number of randomized write and readback pairs.
   int count = 8;
 
-  function new(string name = "peripheral_uvm_sequence");
+  // Initialize the UVM object name.
+  function new(  /* Instance name in the UVM hierarchy. */ input string name = "peripheral_uvm_sequence");
     super.new(name);
   endfunction
 
+  // Randomize the writes and issue matching reads before the final unmapped access.
   task body();
-    peripheral_uvm_sequence_item wr_item, rd_item;
+    // Use distinct objects for each write and its readback.
+    peripheral_uvm_sequence_item wr_item;
+    peripheral_uvm_sequence_item rd_item;
     for (int i = 0; i < count; i++) begin
       wr_item = peripheral_uvm_sequence_item::type_id::create("wr_item");
       start_item(wr_item);
-      if (!wr_item.randomize()) `uvm_fatal(get_type_name(), "Randomization failed")
+      if (!wr_item.randomize()) `uvm_fatal(this.get_type_name(), "Randomization failed")
       wr_item.is_write = 1'b1;
       wr_item.strb     = (i == 0) ? 4'b1111 : ((i == 1) ? 4'b0101 : 4'b1111);
       wr_item.cti      = CTI_CLASSIC;

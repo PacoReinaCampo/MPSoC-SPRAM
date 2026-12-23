@@ -38,10 +38,16 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// TileLink signals shared by the driver, monitor and device under test.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic clk
 );
-  logic                       rst_n;
+
+  // Active-low asynchronous reset.
+  logic rst_n;
+
+  // A-channel request.
   logic                       a_valid;
   logic                       a_ready;
   logic [                2:0] a_opcode;
@@ -52,6 +58,8 @@ interface peripheral_design_if (
   logic [  TL_MASK_WIDTH-1:0] a_mask;
   logic [  TL_DATA_WIDTH-1:0] a_data;
   logic                       a_corrupt;
+
+  // D-channel response.
   logic                       d_valid;
   logic                       d_ready;
   logic [                2:0] d_opcode;

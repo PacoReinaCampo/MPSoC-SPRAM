@@ -39,79 +39,104 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_apb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_apb4_pkg.all;
 
+-- APB4 design declarations for the testbench.
 package peripheral_osvvm_design_pkg is
 
   component peripheral_osvvm_design is
     generic (
-    MEM_DEPTH : positive := 64
+      -- Number of addressable storage words.
+      MEM_DEPTH : positive := 64
     );
     port (
-    pclk    : in  std_logic;
-    presetn : in  std_logic;
+      -- Bus timing uses pclk and active-low presetn.
+      pclk    : in    std_logic;
+      presetn : in    std_logic;
 
-    paddr   : in  std_logic_vector(PADDR_SIZE - 1 downto 0);
-    pprot   : in  std_logic_vector(2 downto 0);
-    psel    : in  std_logic;
-    penable : in  std_logic;
-    pwrite  : in  std_logic;
-    pwdata  : in  std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pstrb   : in  std_logic_vector(PSTRB_SIZE - 1 downto 0);
+      -- APB4 transfer signals and response controls.
+      paddr   : in    std_logic_vector(PADDR_SIZE - 1 downto 0);
+      pprot   : in    std_logic_vector(2 downto 0);
+      psel    : in    std_logic;
+      penable : in    std_logic;
+      pwrite  : in    std_logic;
+      pwdata  : in    std_logic_vector(PDATA_SIZE - 1 downto 0);
+      pstrb   : in    std_logic_vector(PSTRB_SIZE - 1 downto 0);
 
-    pready  : out std_logic;
-    prdata  : out std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pslverr : out std_logic
+      -- APB4 transfer signals and response controls.
+      pready  : out   std_logic;
+      prdata  : out   std_logic_vector(PDATA_SIZE - 1 downto 0);
+      pslverr : out   std_logic
     );
   end component peripheral_osvvm_design;
 
 end package peripheral_osvvm_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_apb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_apb4_pkg.all;
+
+-- APB4 design with word storage and byte enables.
 
 entity peripheral_osvvm_design is
   generic (
+    -- Number of addressable storage words.
     MEM_DEPTH : positive := 64
   );
   port (
-    pclk    : in  std_logic;
-    presetn : in  std_logic;
+    -- Bus timing uses pclk and active-low presetn.
+    pclk    : in    std_logic;
+    presetn : in    std_logic;
 
-    paddr   : in  std_logic_vector(PADDR_SIZE - 1 downto 0);
-    pprot   : in  std_logic_vector(2 downto 0);
-    psel    : in  std_logic;
-    penable : in  std_logic;
-    pwrite  : in  std_logic;
-    pwdata  : in  std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pstrb   : in  std_logic_vector(PSTRB_SIZE - 1 downto 0);
+    -- APB4 transfer signals and response controls.
+    paddr   : in    std_logic_vector(PADDR_SIZE - 1 downto 0);
+    pprot   : in    std_logic_vector(2 downto 0);
+    psel    : in    std_logic;
+    penable : in    std_logic;
+    pwrite  : in    std_logic;
+    pwdata  : in    std_logic_vector(PDATA_SIZE - 1 downto 0);
+    pstrb   : in    std_logic_vector(PSTRB_SIZE - 1 downto 0);
 
-    pready  : out std_logic;
-    prdata  : out std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pslverr : out std_logic
+    -- APB4 transfer signals and response controls.
+    pready  : out   std_logic;
+    prdata  : out   std_logic_vector(PDATA_SIZE - 1 downto 0);
+    pslverr : out   std_logic
   );
 end entity peripheral_osvvm_design;
 
+-- Complete accesses during the selected enable phase.
+
 architecture rtl of peripheral_osvvm_design is
+
+  -- Storage indexed by word address.
+
   type mem_t is array (0 to MEM_DEPTH - 1) of std_logic_vector(PDATA_SIZE - 1 downto 0);
-  signal memory    : mem_t := (others => (others => '0'));
-  signal pready_q  : std_logic := '0';
+
+  -- Stored words and registered response signals.
+  signal memory    : mem_t                                     := (others => (others => '0'));
+  signal pready_q  : std_logic                                 := '0';
   signal prdata_q  : std_logic_vector(PDATA_SIZE - 1 downto 0) := (others => '0');
-  signal pslverr_q : std_logic := PSLVERR_OKAY;
+  signal pslverr_q : std_logic                                 := PSLVERR_OKAY;
+
 begin
+
   pready  <= pready_q;
   prdata  <= prdata_q;
   pslverr <= pslverr_q;
 
-  process (pclk, presetn)
+  -- Update APB4 storage and response state on the rising clock edge.
+  p_transfer : process (pclk, presetn)
+
+    -- Word index and working values for the current access.
     variable idx      : integer range 0 to MEM_DEPTH - 1;
     variable addr_oob : boolean;
     variable word_v   : std_logic_vector(PDATA_SIZE - 1 downto 0);
+
   begin
+
     if presetn = '0' then
       memory    <= (others => (others => '0'));
       pready_q  <= '0';
@@ -138,11 +163,15 @@ begin
         -- APB4 ACCESS phase
         if pwrite = '1' and not addr_oob then
           word_v := memory(idx);
+
           for b in 0 to PSTRB_SIZE - 1 loop
+
             if pstrb(b) = '1' then
               word_v(8 * b + 7 downto 8 * b) := pwdata(8 * b + 7 downto 8 * b);
             end if;
+
           end loop;
+
           memory(idx) <= word_v;
         end if;
         pready_q  <= '0';
@@ -152,5 +181,7 @@ begin
         pslverr_q <= PSLVERR_OKAY;
       end if;
     end if;
-  end process;
+
+  end process p_transfer;
+
 end architecture rtl;

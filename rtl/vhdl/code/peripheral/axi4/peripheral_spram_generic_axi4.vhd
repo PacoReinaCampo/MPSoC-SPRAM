@@ -40,73 +40,87 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- Byte-writable word storage for the AXI4 RAM adapter.
 
 entity peripheral_spram_generic_axi4 is
   generic (
+    -- Address and data widths in bits.
     AXI_ADDR_WIDTH : integer := 10;
     AXI_DATA_WIDTH : integer := 32
-    );
+  );
   port (
-    rst_ni : in std_logic;
-    clk_i  : in std_logic;
+    -- Clock and active-low reset inputs.
+    rst_ni : in    std_logic;
+    clk_i  : in    std_logic;
 
-    req_i : in std_logic;
-    we_i  : in std_logic;
+    -- Write qualification and byte selection.
+    req_i : in    std_logic;
+    we_i  : in    std_logic;
 
-    be_i : in std_logic_vector(AXI_DATA_WIDTH/8-1 downto 0);
+    -- AXI4 access controls and data signals.
+    be_i : in    std_logic_vector(AXI_DATA_WIDTH / 8 - 1 downto 0);
 
-    addr_i : in std_logic_vector(AXI_ADDR_WIDTH-1 downto 0);
-    data_i : in std_logic_vector(AXI_DATA_WIDTH-1 downto 0);
+    -- Word address and memory data path.
+    addr_i : in    std_logic_vector(AXI_ADDR_WIDTH - 1 downto 0);
+    data_i : in    std_logic_vector(AXI_DATA_WIDTH - 1 downto 0);
 
-    data_o : out std_logic_vector(AXI_DATA_WIDTH-1 downto 0)
-    );
-end peripheral_spram_generic_axi4;
+    -- Word address and memory data path.
+    data_o : out   std_logic_vector(AXI_DATA_WIDTH - 1 downto 0)
+  );
+end entity peripheral_spram_generic_axi4;
+
+-- Write selected bytes on the rising edge and provide registered readback.
 
 architecture rtl of peripheral_spram_generic_axi4 is
-  ------------------------------------------------------------------------------
-  -- Types
-  ------------------------------------------------------------------------------
-  type type_mem_array is array (2**AXI_ADDR_WIDTH-1 downto 0) of std_logic_vector(AXI_DATA_WIDTH-1 downto 0);  -- memory array
 
-  ------------------------------------------------------------------------------
-  -- Variables
-  ------------------------------------------------------------------------------
-  signal mem_array : type_mem_array;    -- memory array
+  -- Words indexed by the AXI memory address.
+
+  type mem_array_t is array (2 ** AXI_ADDR_WIDTH - 1 downto 0) of std_logic_vector(AXI_DATA_WIDTH - 1 downto 0);
+
+  signal mem_array : mem_array_t;    -- memory array
 
 begin
-  ------------------------------------------------------------------------------
-  -- Module Body
-  ------------------------------------------------------------------------------
 
   -- write side
-  processing_0 : process (clk_i)
+  p_byte_write : process (clk_i)
   begin
+
     if (rising_edge(clk_i)) then
       if (req_i = '1' and we_i = '1') then
-        for i in 0 to AXI_DATA_WIDTH/8 - 1 loop
+
+        for i in 0 to AXI_DATA_WIDTH / 8 - 1 loop
+
           if (be_i(i) = '1') then
-            if (i*8+8 > AXI_DATA_WIDTH) then
-              mem_array(to_integer(unsigned(addr_i)))(AXI_DATA_WIDTH-1 downto i*8) <= data_i(AXI_DATA_WIDTH-1 downto i*8);
+            if (i * 8 + 8 > AXI_DATA_WIDTH) then
+              mem_array(to_integer(unsigned(addr_i)))(AXI_DATA_WIDTH - 1 downto i * 8) <=
+                                                                                          data_i(AXI_DATA_WIDTH - 1 downto i * 8);
             else
-              mem_array(to_integer(unsigned(addr_i)))(i*8+7 downto i*8) <= data_i(i*8+7 downto i*8);
+              mem_array(to_integer(unsigned(addr_i)))(i * 8 + 7 downto i * 8) <= data_i(i * 8 + 7 downto i * 8);
             end if;
           end if;
+
         end loop;
+
       end if;
     end if;
-  end process;
+
+  end process p_byte_write;
 
   -- read side
 
   -- per Altera's recommendations. Prevents bypass logic
-  processing_1 : process (clk_i, rst_ni)
+  p_read_data : process (clk_i, rst_ni)
   begin
+
     if (rst_ni = '0') then
       data_o <= (others => '0');
     elsif (rising_edge(clk_i)) then
       data_o <= mem_array(to_integer(unsigned(addr_i)));
     end if;
-  end process;
-end rtl;
+
+  end process p_read_data;
+
+end architecture rtl;

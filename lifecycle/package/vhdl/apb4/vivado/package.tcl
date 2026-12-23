@@ -118,14 +118,14 @@ set reset [ipx::add_bus_interface PRESETn $core]
 set_property bus_type_vlnv xilinx.com:signal:reset:1.0 $reset
 set_property abstraction_type_vlnv xilinx.com:signal:reset_rtl:1.0 $reset
 set_property interface_mode slave $reset
-set_property physical_name PRESETn [ipx::add_port_map RST $reset]
+set_property physical_name preset_n [ipx::add_port_map RST $reset]
 set_property value ACTIVE_LOW [ipx::add_bus_parameter POLARITY $reset]
 
 set clock [ipx::add_bus_interface PCLK $core]
 set_property bus_type_vlnv xilinx.com:signal:clock:1.0 $clock
 set_property abstraction_type_vlnv xilinx.com:signal:clock_rtl:1.0 $clock
 set_property interface_mode slave $clock
-set_property physical_name PCLK [ipx::add_port_map CLK $clock]
+set_property physical_name pclk [ipx::add_port_map CLK $clock]
 set_property value s_apb4 [ipx::add_bus_parameter ASSOCIATED_BUSIF $clock]
 set_property value PRESETn [ipx::add_bus_parameter ASSOCIATED_RESET $clock]
 

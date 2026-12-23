@@ -38,44 +38,46 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Shared Wishbone bus widths and protocol constants.
 package peripheral_wb_pkg;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Address, data and byte select widths.
   localparam WB_ADDR_WIDTH = 32;
   localparam WB_DATA_WIDTH = 32;
-  localparam WB_SEL_WIDTH  = WB_DATA_WIDTH / 8;
+  localparam WB_SEL_WIDTH = WB_DATA_WIDTH / 8;
 
+  // Internal cycle classification flags.
   localparam CLASSIC_CYCLE = 1'b0;
   localparam BURST_CYCLE = 1'b1;
 
+  // Direction encoded by the write enable.
   localparam READ = 1'b0;
   localparam WRITE = 1'b1;
 
+  // Cycle type indicators, including the final burst beat.
   localparam [2:0] CTI_CLASSIC = 3'b000;
   localparam [2:0] CTI_CONST_BURST = 3'b001;
   localparam [2:0] CTI_INC_BURST = 3'b010;
   localparam [2:0] CTI_END_OF_BURST = 3'b111;
 
+  // Burst extension codes select linear or wrapping addresses.
   localparam [1:0] BTE_LINEAR = 2'd0;
   localparam [1:0] BTE_WRAP_4 = 2'd1;
   localparam [1:0] BTE_WRAP_8 = 2'd2;
   localparam [1:0] BTE_WRAP_16 = 2'd3;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Distinguish a classic cycle from a burst.
   function get_cycle_type;
+    // Wishbone cycle type indicator.
     input [2:0] cti;
     begin
       get_cycle_type = (cti === CTI_CLASSIC) ? CLASSIC_CYCLE : BURST_CYCLE;
     end
   endfunction
 
+  // Identify cycles that finish the current transfer.
   function wb_is_last;
+    // Cycle type indicator of the current beat.
     input [2:0] cti;
     begin
       case (cti)
@@ -88,16 +90,21 @@ package peripheral_wb_pkg;
     end
   endfunction
 
+  // Compute the next byte address with linear or wrapping progression.
   function [31:0] wb_next_adr;
+    // Current byte address, cycle type and burst extension.
     input [31:0] adr_i;
     input [2:0] cti_i;
     input [1:0] bte_i;
 
+    // Bus data width in bits.
     input integer dw;
 
-    reg     [31:0] adr;
+    // Word index after removing the byte offset.
+    reg [31:0] adr;
 
-    integer        shift;
+    // Number of low address bits to remove.
+    integer shift;
 
     begin
       if (dw == 64) begin

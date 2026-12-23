@@ -38,10 +38,16 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// AXI4 signals shared by the driver, monitor and device under test.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic aclk
 );
-  logic        aresetn;
+
+  // Active-low asynchronous reset.
+  logic areset_n;
+
+  // Write address channel.
   logic [ 3:0] awid;
   logic [31:0] awaddr;
   logic [ 7:0] awlen;
@@ -54,15 +60,21 @@ interface peripheral_design_if (
   logic [ 3:0] awregion;
   logic        awvalid;
   logic        awready;
+
+  // Write data channel.
   logic [31:0] wdata;
   logic [ 3:0] wstrb;
   logic        wlast;
   logic        wvalid;
   logic        wready;
-  logic [ 3:0] bid;
-  logic [ 1:0] bresp;
-  logic        bvalid;
-  logic        bready;
+
+  // Write response channel.
+  logic [3:0] bid;
+  logic [1:0] bresp;
+  logic       bvalid;
+  logic       bready;
+
+  // Read address channel.
   logic [ 3:0] arid;
   logic [31:0] araddr;
   logic [ 7:0] arlen;
@@ -75,6 +87,8 @@ interface peripheral_design_if (
   logic [ 3:0] arregion;
   logic        arvalid;
   logic        arready;
+
+  // Read data channel.
   logic [ 3:0] rid;
   logic [31:0] rdata;
   logic [ 1:0] rresp;

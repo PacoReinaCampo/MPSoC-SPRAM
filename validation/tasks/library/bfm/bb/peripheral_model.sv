@@ -40,9 +40,13 @@
 
 import peripheral_bb_pkg::*;
 
+// Backbone signal bundle and self-checking bus tasks.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic mclk
 );
+
+  // Reset, request fields and response signals.
   logic                     puc_rst;
   logic [BB_ADDR_WIDTH-1:0] per_addr;
   logic [BB_DATA_WIDTH-1:0] per_din;
@@ -50,6 +54,7 @@ interface peripheral_design_if (
   logic [  BB_WE_WIDTH-1:0] per_we;
   logic [BB_DATA_WIDTH-1:0] per_dout;
 
+  // Drive idle values and release reset after two falling clock edges.
   task automatic reset_bus;
     puc_rst  = 1'b1;
     per_addr = '0;
@@ -61,44 +66,45 @@ interface peripheral_design_if (
     @(negedge mclk);
   endtask
 
-  task automatic write_reg(
-    input logic [BB_ADDR_WIDTH-1:0] address,
-    input logic [BB_DATA_WIDTH-1:0] value,
-    input logic [  BB_WE_WIDTH-1:0] we
-  );
+  // Write selected register bytes and check that the bus output stays zero.
+  task automatic write_reg(input logic [BB_ADDR_WIDTH-1:0] address,  // Word address.
+                           input logic [BB_DATA_WIDTH-1:0] value,  // Write data.
+                           input logic [BB_WE_WIDTH-1:0] we);
     @(negedge mclk);
     per_addr = address;
     per_din  = value;
     per_en   = 1'b1;
     per_we   = we;
     #1;
-    if (per_dout !== 16'h0000)
-      $fatal(1, "BB per_dout must be 0x0000 during write at %h, got %h", address, per_dout);
+    if (per_dout !== 16'h0000) $fatal(1, "BB per_dout must be 0x0000 during write at %h, got %h", address, per_dout);
     @(posedge mclk);
     @(negedge mclk);
     per_en = 1'b0;
     per_we = 2'b00;
   endtask
 
-  task automatic read_reg(
-    input logic [BB_ADDR_WIDTH-1:0] address,
-    input logic [BB_DATA_WIDTH-1:0] expected
-  );
+  // Check the combinational read data while the peripheral is enabled.
+  task automatic read_reg(input logic [BB_ADDR_WIDTH-1:0] address,  // Word address.
+                          input logic [BB_DATA_WIDTH-1:0] expected);
     @(negedge mclk);
     per_addr = address;
     per_din  = 16'h0000;
     per_en   = 1'b1;
     per_we   = 2'b00;
     #1;
-    if (per_dout !== expected)
-      $fatal(1, "BB read at %h returned %h, expected %h", address, per_dout, expected);
+    if (per_dout !== expected) $fatal(1, "BB read at %h returned %h, expected %h", address, per_dout, expected);
     @(posedge mclk);
     @(negedge mclk);
     per_en = 1'b0;
   endtask
 
+  // Run directed transfers and check the response to an unmapped address.
   task automatic run;
-    reset_bus();
+    begin : blk_reset
+      // Return the bus to idle before the first transfer.
+      reset_bus();
+    end
+
     // Verify reset values
     read_reg(BB_BASE_WORD + 14'd0, 16'h0000);
     read_reg(BB_BASE_WORD + 14'd1, 16'h0000);
@@ -107,16 +113,16 @@ interface peripheral_design_if (
     write_reg(BB_BASE_WORD + 14'd1, 16'h96a5, 2'b11);
     write_reg(BB_BASE_WORD + 14'd2, 16'h5a69, 2'b11);
     write_reg(BB_BASE_WORD + 14'd3, 16'habcd, 2'b11);
-    read_reg (BB_BASE_WORD + 14'd0, 16'h1234);
-    read_reg (BB_BASE_WORD + 14'd1, 16'h96a5);
-    read_reg (BB_BASE_WORD + 14'd2, 16'h5a69);
-    read_reg (BB_BASE_WORD + 14'd3, 16'habcd);
+    read_reg(BB_BASE_WORD + 14'd0, 16'h1234);
+    read_reg(BB_BASE_WORD + 14'd1, 16'h96a5);
+    read_reg(BB_BASE_WORD + 14'd2, 16'h5a69);
+    read_reg(BB_BASE_WORD + 14'd3, 16'habcd);
     // Byte-lane writes (per_we[0] low byte, per_we[1] high byte)
     write_reg(BB_BASE_WORD + 14'd0, 16'h00ef, 2'b01);
-    read_reg (BB_BASE_WORD + 14'd0, 16'h12ef);
+    read_reg(BB_BASE_WORD + 14'd0, 16'h12ef);
     write_reg(BB_BASE_WORD + 14'd1, 16'hbe00, 2'b10);
-    read_reg (BB_BASE_WORD + 14'd1, 16'hbea5);
+    read_reg(BB_BASE_WORD + 14'd1, 16'hbea5);
     // Unselected address must drive 0x0000 (BackBone Bus)
-    read_reg (14'h0010, 16'h0000);
+    read_reg(14'h0010, 16'h0000);
   endtask
 endinterface

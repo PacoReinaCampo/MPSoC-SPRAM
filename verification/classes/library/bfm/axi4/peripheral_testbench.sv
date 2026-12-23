@@ -42,61 +42,70 @@
 
 import peripheral_axi4_pkg::*;
 
-module peripheral_testbench;
+// Connect the AXI4 model to the class-based testbench.
+module peripheral_tb;
+  // Two-state clock starts low.
   bit aclk;
 
-  always #5 aclk = ~aclk;
+  // Toggle every five simulation time units.
+  always #5 begin : p_clock
+    aclk = ~aclk;
+  end
 
-  peripheral_design_if vif (aclk);
+  // Share the clock and bus signals with the stimulus and checks.
+  peripheral_design_if u_bus (aclk);
 
-  peripheral_design dut (
-    .aclk    (vif.aclk),
-    .aresetn (vif.aresetn),
-    .awid    (vif.awid),
-    .awaddr  (vif.awaddr),
-    .awlen   (vif.awlen),
-    .awsize  (vif.awsize),
-    .awburst (vif.awburst),
-    .awlock  (vif.awlock),
-    .awcache (vif.awcache),
-    .awprot  (vif.awprot),
-    .awqos   (vif.awqos),
-    .awregion(vif.awregion),
-    .awvalid (vif.awvalid),
-    .awready (vif.awready),
-    .wdata   (vif.wdata),
-    .wstrb   (vif.wstrb),
-    .wlast   (vif.wlast),
-    .wvalid  (vif.wvalid),
-    .wready  (vif.wready),
-    .bid     (vif.bid),
-    .bresp   (vif.bresp),
-    .bvalid  (vif.bvalid),
-    .bready  (vif.bready),
-    .arid    (vif.arid),
-    .araddr  (vif.araddr),
-    .arlen   (vif.arlen),
-    .arsize  (vif.arsize),
-    .arburst (vif.arburst),
-    .arlock  (vif.arlock),
-    .arcache (vif.arcache),
-    .arprot  (vif.arprot),
-    .arqos   (vif.arqos),
-    .arregion(vif.arregion),
-    .arvalid (vif.arvalid),
-    .arready (vif.arready),
-    .rid     (vif.rid),
-    .rdata   (vif.rdata),
-    .rresp   (vif.rresp),
-    .rlast   (vif.rlast),
-    .rvalid  (vif.rvalid),
-    .rready  (vif.rready)
+  // Connect the slave to the test interface.
+  peripheral_design u_dut (
+    .aclk    (u_bus.aclk),
+    .areset_n(u_bus.areset_n),
+    .awid    (u_bus.awid),
+    .awaddr  (u_bus.awaddr),
+    .awlen   (u_bus.awlen),
+    .awsize  (u_bus.awsize),
+    .awburst (u_bus.awburst),
+    .awlock  (u_bus.awlock),
+    .awcache (u_bus.awcache),
+    .awprot  (u_bus.awprot),
+    .awqos   (u_bus.awqos),
+    .awregion(u_bus.awregion),
+    .awvalid (u_bus.awvalid),
+    .awready (u_bus.awready),
+    .wdata   (u_bus.wdata),
+    .wstrb   (u_bus.wstrb),
+    .wlast   (u_bus.wlast),
+    .wvalid  (u_bus.wvalid),
+    .wready  (u_bus.wready),
+    .bid     (u_bus.bid),
+    .bresp   (u_bus.bresp),
+    .bvalid  (u_bus.bvalid),
+    .bready  (u_bus.bready),
+    .arid    (u_bus.arid),
+    .araddr  (u_bus.araddr),
+    .arlen   (u_bus.arlen),
+    .arsize  (u_bus.arsize),
+    .arburst (u_bus.arburst),
+    .arlock  (u_bus.arlock),
+    .arcache (u_bus.arcache),
+    .arprot  (u_bus.arprot),
+    .arqos   (u_bus.arqos),
+    .arregion(u_bus.arregion),
+    .arvalid (u_bus.arvalid),
+    .arready (u_bus.arready),
+    .rid     (u_bus.rid),
+    .rdata   (u_bus.rdata),
+    .rresp   (u_bus.rresp),
+    .rlast   (u_bus.rlast),
+    .rvalid  (u_bus.rvalid),
+    .rready  (u_bus.rready)
   );
 
-  peripheral_test t1 (vif);
+  // Start the class-based test with the same interface.
+  peripheral_test u_test (u_bus);
 
-  initial begin
+  // Record the hierarchy while the test controls simulation completion.
+  initial begin : p_dump_waves
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

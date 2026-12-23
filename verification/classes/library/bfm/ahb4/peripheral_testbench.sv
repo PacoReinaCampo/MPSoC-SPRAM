@@ -42,35 +42,44 @@
 
 import peripheral_ahb4_pkg::*;
 
-module peripheral_testbench;
+// Connect the AHB4 model to the class-based testbench.
+module peripheral_tb;
+  // Two-state clock starts low.
   bit hclk;
 
-  always #5 hclk = ~hclk;
+  // Toggle every five simulation time units.
+  always #5 begin : p_clock
+    hclk = ~hclk;
+  end
 
-  peripheral_design_if vif (hclk);
+  // Share the clock and bus signals with the stimulus and checks.
+  peripheral_design_if u_bus (hclk);
 
-  peripheral_design dut (
-    .hclk     (vif.hclk),
-    .hresetn  (vif.hresetn),
-    .hsel     (vif.hsel),
-    .haddr    (vif.haddr),
-    .htrans   (vif.htrans),
-    .hwrite   (vif.hwrite),
-    .hsize    (vif.hsize),
-    .hburst   (vif.hburst),
-    .hprot    (vif.hprot),
-    .hmastlock(vif.hmastlock),
-    .hwdata   (vif.hwdata),
-    .hready   (vif.hready),
-    .hreadyout(vif.hreadyout),
-    .hresp    (vif.hresp),
-    .hrdata   (vif.hrdata)
+  // Connect the slave to the test interface.
+  peripheral_design u_dut (
+    .hclk     (u_bus.hclk),
+    .hreset_n (u_bus.hreset_n),
+    .hsel     (u_bus.hsel),
+    .haddr    (u_bus.haddr),
+    .htrans   (u_bus.htrans),
+    .hwrite   (u_bus.hwrite),
+    .hsize    (u_bus.hsize),
+    .hburst   (u_bus.hburst),
+    .hprot    (u_bus.hprot),
+    .hmastlock(u_bus.hmastlock),
+    .hwdata   (u_bus.hwdata),
+    .hready   (u_bus.hready),
+    .hreadyout(u_bus.hreadyout),
+    .hresp    (u_bus.hresp),
+    .hrdata   (u_bus.hrdata)
   );
 
-  peripheral_test t1 (vif);
+  // Start the class-based test with the same interface.
+  peripheral_test u_test (u_bus);
 
-  initial begin
+  // Record the hierarchy while the test controls simulation completion.
+  initial begin : p_dump_waves
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

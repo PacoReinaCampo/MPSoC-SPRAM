@@ -38,20 +38,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Shared APB4 bus widths and protocol constants.
 package peripheral_apb4_pkg;
 
+  // Bus widths in bits and one strobe per data byte.
   localparam PADDR_SIZE = 32;
   localparam PDATA_SIZE = 32;
   localparam PSTRB_SIZE = PDATA_SIZE / 8;
 
-  // PPROT
-  localparam [2:0] PPROT_NORMAL     = 3'b000;
+  // APB access attributes.
+  localparam [2:0] PPROT_NORMAL = 3'b000;
   localparam [2:0] PPROT_PRIVILEGED = 3'b001;
-  localparam [2:0] PPROT_NONSECURE  = 3'b010;
-  localparam [2:0] PPROT_INSTR      = 3'b100;
+  localparam [2:0] PPROT_NONSECURE = 3'b010;
+  localparam [2:0] PPROT_INSTR = 3'b100;
 
-  // PSLVERR
-  localparam PSLVERR_OKAY  = 1'b0;
+  // APB response polarity.
+  localparam PSLVERR_OKAY = 1'b0;
   localparam PSLVERR_ERROR = 1'b1;
 
   // Address Test

@@ -38,10 +38,14 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// AHB4 signals shared by the driver, monitor and device under test.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic hclk
 );
-  logic        hresetn;
+
+  // Reset, request fields and response signals.
+  logic        hreset_n;
   logic        hsel;
   logic [31:0] haddr;
   logic [ 1:0] htrans;

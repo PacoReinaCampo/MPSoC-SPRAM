@@ -40,7 +40,9 @@
 
 import peripheral_ahb4_pkg::*;
 
+// Pipeline AHB-Lite requests and bypass full-word write collisions.
 module peripheral_spram_ahb4 #(
+  // Capacity and bus widths. REGISTERED_OUTPUT selects the extra read stage.
   parameter MEM_SIZE          = 0,          // Memory in Bytes
   parameter MEM_DEPTH         = 256,        // Memory depth
   parameter PLEN              = 64,
@@ -48,67 +50,64 @@ module peripheral_spram_ahb4 #(
   parameter TECHNOLOGY        = "GENERIC",
   parameter REGISTERED_OUTPUT = "NO"
 ) (
-  input HRESETn,
-  input HCLK,
+  // Rising-edge bus clock and active-low reset.
+  input hreset_n,
+  input hclk,
 
-  // AHB Slave Interfaces (receive data from AHB Masters)
-  // AHB Masters connect to these ports
-  input                 HSEL,
-  input      [PLEN-1:0] HADDR,
-  input      [XLEN-1:0] HWDATA,
-  output reg [XLEN-1:0] HRDATA,
-  input                 HWRITE,
-  input      [     2:0] HSIZE,
-  input      [     2:0] HBURST,
-  input      [     3:0] HPROT,
-  input      [     1:0] HTRANS,
-  input                 HMASTLOCK,
-  output reg            HREADYOUT,
-  input                 HREADY,
-  output                HRESP
+  // Address phase controls, write data and the ready and response handshake.
+  input                 hsel,
+  input      [PLEN-1:0] haddr,
+  input      [XLEN-1:0] hwdata,
+  output reg [XLEN-1:0] hrdata,
+  input                 hwrite,
+  input      [     2:0] hsize,
+  input      [     2:0] hburst,
+  input      [     3:0] hprot,
+  input      [     1:0] htrans,
+  input                 hmastlock,
+  output reg            hreadyout,
+  input                 hready,
+  output                hresp
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Number of byte lanes, including any partial final lane.
   localparam BE_SIZE = (XLEN + 7) / 8;
 
+  // Choose the larger depth from the configured byte and word counts.
   localparam MEM_SIZE_DEPTH = 8 * MEM_SIZE / XLEN;
   localparam REAL_MEM_DEPTH = MEM_DEPTH > MEM_SIZE_DEPTH ? MEM_DEPTH : MEM_SIZE_DEPTH;
+  // Address bits required to index all memory words.
   localparam MEM_ABITS = $clog2(REAL_MEM_DEPTH);
+  // Skip the byte offset when selecting a word.
   localparam MEM_ABITS_LSB = $clog2(BE_SIZE);
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Write-phase controls, saved address and stall detection.
   logic               we;
   logic [BE_SIZE-1:0] be;
   logic [PLEN   -1:0] waddr;
   logic               contention;
   logic               ready;
 
+  // Write-first bypass alignment for full-word collisions.
   logic               mem_contention;
   logic               mem_contention_reg;
   logic [XLEN   -1:0] mem_dout;
   logic [XLEN   -1:0] din_dly;
   logic [XLEN   -1:0] dout;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Functions
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Shift the transfer mask to the addressed byte lane.
   function [BE_SIZE-1:0] gen_be;
-    input [2:0] hsize;
-    input [PLEN-1:0] haddr;
+    // Transfer size and starting byte address.
+    input [2:0] transfer_size;
+    input [PLEN-1:0] byte_addr;
 
+    // Unshifted lane mask and address offset within the data word.
     logic [127:0] full_be;
     logic [  6:0] haddr_masked;
     logic [  6:0] address_offset;
 
-    // get number of active lanes for a 1024bit databus (max width) for this HSIZE
-    case (hsize)
+    // Build the lane mask at the maximum supported width of 1024 bits.
+    case (transfer_size)
       HSIZE_B1024: full_be = 128'hffff_ffff_ffff_ffff_ffff_ffff_ffff_ffff;
       HSIZE_B512:  full_be = 128'h0000_0000_0000_0000_ffff_ffff_ffff_ffff;
       HSIZE_B256:  full_be = 128'h0000_0000_0000_0000_0000_0000_ffff_ffff;
@@ -119,7 +118,7 @@ module peripheral_spram_ahb4 #(
       default:     full_be = 128'h0000_0000_0000_0000_0000_0000_0000_0001;
     endcase
 
-    // What are the lesser bits in HADDR?
+    // Retain only the byte offset within the configured data width.
     case (XLEN)
       1024:    address_offset = 7'b111_1111;
       0512:    address_offset = 7'b011_1111;
@@ -132,106 +131,105 @@ module peripheral_spram_ahb4 #(
     endcase
 
     // generate masked address
-    haddr_masked = haddr[6:0] & address_offset;
+    haddr_masked = byte_addr[6:0] & address_offset;
 
     // create byte-enable
-    gen_be       = full_be[BE_SIZE-1:0] << haddr_masked;
+    gen_be = full_be[BE_SIZE-1:0] << haddr_masked;
   endfunction  // gen_be
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
-  // generate internal write signal
-  // This causes read/write contention, which is handled by memory
-  always @(posedge HCLK) begin
-    if (HREADY) begin
-      we <= HSEL & HWRITE & (HTRANS != HTRANS_BUSY) & (HTRANS != HTRANS_IDLE);
+  // Accept a selected write address only when the bus can advance.
+  always @(posedge hclk) begin : p_write_enable
+    if (hready) begin
+      we <= hsel & hwrite & (htrans != HTRANS_BUSY) & (htrans != HTRANS_IDLE);
     end else begin
       we <= 1'b0;
     end
   end
 
-  // decode Byte-Enables
-  always @(posedge HCLK) begin
-    if (HREADY) begin
-      be <= gen_be(HSIZE, HADDR);
+  // Retain the byte mask through wait states.
+  always @(posedge hclk) begin : p_byte_enables
+    if (hready) begin
+      be <= gen_be(hsize, haddr);
     end
   end
 
-  // store write address
-  always @(posedge HCLK) begin
-    if (HREADY) begin
-      waddr <= HADDR;
+  // Save the address for the following write data phase.
+  always @(posedge hclk) begin : p_write_address
+    if (hready) begin
+      waddr <= haddr;
     end
   end
 
-  // Is there read/write contention on the memory?
-  assign contention = (waddr[MEM_ABITS_LSB +: MEM_ABITS] == HADDR[MEM_ABITS_LSB +: MEM_ABITS]) & we & HSEL & HREADY & ~HWRITE & (HTRANS != HTRANS_BUSY) & (HTRANS != HTRANS_IDLE);
+  // Detect a read of the word being written in this data phase.
+  assign contention = (waddr[MEM_ABITS_LSB+:MEM_ABITS] == haddr[MEM_ABITS_LSB+:MEM_ABITS]) & we & hsel &
+    hready & ~hwrite & (htrans != HTRANS_BUSY) & (htrans != HTRANS_IDLE);
 
-  // if all bytes were written contention is/can be handled by memory
-  // otherwise stall a cycle (forced by N3S)
-  // We could do an exception for N3S here, but this file should be technology agnostic
-  assign ready      = ~(contention & ~&be);
+  // A full-word write can bypass the array. Stall on partial-word collisions.
+  assign ready = ~(contention & ~&be);
 
-  // Hookup Memory Wrapper
-  // Use two-port memory, due to pipelined AHB bus;
-  //   the actual write to memory is 1 cycle late, causing read/write overlap
-  // This assumes there are input registers on the memory
+  // The write uses the previous address phase and may overlap the next read.
   peripheral_spram_generic_ahb4 #(
     .ABITS(MEM_ABITS),
     .DBITS(XLEN)
-  ) spram_generic_ahb4 (
-    .rst_ni(HRESETn),
-    .clk_i (HCLK),
+  ) u_memory (
+    .rst_ni(hreset_n),
+    .clk_i (hclk),
 
     .waddr_i(waddr[MEM_ABITS_LSB+:MEM_ABITS]),
-    .din_i  (HWDATA),
+    .din_i  (hwdata),
     .we_i   (we),
     .be_i   (be),
 
-    .raddr_i(HADDR[MEM_ABITS_LSB+:MEM_ABITS]),
+    .raddr_i(haddr[MEM_ABITS_LSB+:MEM_ABITS]),
     .dout_o (mem_dout)
   );
 
   // Write-first bypass logic (integrated from 1r1w wrapper)
-  assign mem_contention = we && (HADDR[MEM_ABITS_LSB+:MEM_ABITS] == waddr[MEM_ABITS_LSB+:MEM_ABITS]) && (&be);
+  assign mem_contention = we && (haddr[MEM_ABITS_LSB+:MEM_ABITS] == waddr[MEM_ABITS_LSB+:MEM_ABITS]) && (&be);
 
-  always @(posedge HCLK) begin
+  // Delay the full-word collision flag and write data to match the synchronous read.
+  always @(posedge hclk) begin : p_write_bypass
     mem_contention_reg <= mem_contention;
-    din_dly            <= HWDATA;
+    din_dly            <= hwdata;
   end
 
   assign dout = mem_contention_reg ? din_dly : mem_dout;
 
   // AHB bus response
-  assign HRESP = HRESP_OKAY;  // always OK
+  assign hresp = HRESP_OKAY;  // always OK
 
   generate
-    if (REGISTERED_OUTPUT == "NO") begin
-      always @(posedge HCLK, negedge HRESETn) begin
-        if (!HRESETn) begin
-          HREADYOUT <= 1'b1;
+    // Select direct read data or an additional output register.
+    if (REGISTERED_OUTPUT == "NO") begin : gen_direct_output
+      // Release the bus on reset and stall only for an unresolved byte conflict.
+      always @(posedge hclk, negedge hreset_n) begin : p_ready_direct
+        if (!hreset_n) begin
+          hreadyout <= 1'b1;
         end else begin
-          HREADYOUT <= ready;
+          hreadyout <= ready;
         end
       end
-      always @* begin
-        HRDATA = dout;
+
+      // Forward the bypassed word without another pipeline register.
+      always @* begin : p_read_direct
+        hrdata = dout;
       end
-    end else begin
-      always @(posedge HCLK, negedge HRESETn) begin
-        if (!HRESETn) begin
-          HREADYOUT <= 1'b1;
-        end else if (HTRANS == HTRANS_NONSEQ && !HWRITE) begin
-          HREADYOUT <= 1'b0;
+    end else begin : gen_registered_output  // Delay read data by one cycle.
+      // Insert a wait cycle for a nonsequential read.
+      always @(posedge hclk, negedge hreset_n) begin : p_ready_registered
+        if (!hreset_n) begin
+          hreadyout <= 1'b1;
+        end else if (htrans == HTRANS_NONSEQ && !hwrite) begin
+          hreadyout <= 1'b0;
         end else begin
-          HREADYOUT <= 1'b1;
+          hreadyout <= 1'b1;
         end
       end
-      always @(posedge HCLK) begin
-        if (HREADY) begin
-          HRDATA <= dout;
+
+      // Capture the read data on an accepted transfer.
+      always @(posedge hclk) begin : p_read_registered
+        if (hready) begin
+          hrdata <= dout;
         end
       end
     end

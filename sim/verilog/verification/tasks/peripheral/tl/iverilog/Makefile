@@ -45,7 +45,7 @@
 all: build simulate
 
 build:
-	iverilog -g2012 -o system.vvp -c system.s -s peripheral_testbench -I ../../../../../../../rtl/verilog/code/tl/pkg
+	iverilog -g2012 -o system.vvp -c system.s -s peripheral_tb -I ../../../../../../../rtl/verilog/code/tl/pkg
 
 simulate:
 	vvp system.vvp

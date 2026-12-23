@@ -39,32 +39,30 @@
 //   Olof Kindgren <olof.kindgren@gmail.com>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Store four writable byte lanes per word with an optional hexadecimal preload.
 module peripheral_spram_generic_wb #(
+  // Word count, optional preload file and port widths.
   parameter DEPTH   = 256,
   parameter MEMFILE = "",
 
+  // Number of bits used to address the configured depth.
   parameter AW = $clog2(DEPTH),
   parameter DW = 32
 ) (
+  // Clock, write strobes and independent read and write addresses.
   input               clk,
   input      [   3:0] we,
   input      [DW-1:0] din,
   input      [AW-1:0] waddr,
   input      [AW-1:0] raddr,
-  output reg [DW-1:0] dout
+  output reg [DW-1:0] dout    // Read word before the current write
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Word storage indexed by the decoded memory address.
   reg [DW-1:0] mem[0:DEPTH-1]  /* verilator public */;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
-  always @(posedge clk) begin
+  // Register the old read word and commit enabled write bytes on the same rising edge.
+  always @(posedge clk) begin : p_memory_access
     if (we[0]) begin
       mem[waddr][7:0] <= din[7:0];
     end
@@ -81,7 +79,8 @@ module peripheral_spram_generic_wb #(
   end
 
   generate
-    initial begin
+    // Load hexadecimal words only when the caller provides a file name.
+    initial begin : p_preload
       if (MEMFILE != "") begin
         $display("Preloading %m from %s", MEMFILE);
         $readmemh(MEMFILE, mem);

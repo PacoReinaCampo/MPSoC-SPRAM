@@ -40,74 +40,70 @@
 
 import peripheral_apb4_pkg::*;
 
+// Read in APB setup and commit writes during access without wait states.
 module peripheral_spram_apb4 #(
-  parameter MEM_SIZE  = 0,    // Memory in Bytes
-  parameter MEM_DEPTH = 256,  // Memory depth
+  // Capacity and bus widths. The larger of the byte and word settings sets the depth.
+  parameter MEM_SIZE  = 0,           // Memory in Bytes
+  parameter MEM_DEPTH = 256,         // Memory depth
   parameter PLEN      = PADDR_SIZE,
   parameter XLEN      = PDATA_SIZE
 ) (
-  input PRESETn,
-  input PCLK,
+  // Rising-edge bus clock and active-low reset.
+  input preset_n,
+  input pclk,
 
   // APB4 Slave Interface
-  input                     PSEL,
-  input                     PENABLE,
-  input  [PLEN        -1:0] PADDR,
-  input                     PWRITE,
-  input  [XLEN        -1:0] PWDATA,
-  input  [(XLEN+7)/8  -1:0] PSTRB,
-  output [XLEN        -1:0] PRDATA,
-  output                    PREADY,
-  output                    PSLVERR
+  input                     psel,
+  input                     penable,
+  input  [PLEN        -1:0] paddr,
+  input                     pwrite,
+  input  [XLEN        -1:0] pwdata,
+  input  [(XLEN+7)/8  -1:0] pstrb,
+  output [XLEN        -1:0] prdata,
+  output                    pready,
+  output                    pslverr
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Number of byte lanes, including any partial final lane.
   localparam BE_SIZE = (XLEN + 7) / 8;
 
+  // Choose the larger depth from the configured byte and word counts.
   localparam MEM_SIZE_DEPTH = 8 * MEM_SIZE / XLEN;
   localparam REAL_MEM_DEPTH = MEM_DEPTH > MEM_SIZE_DEPTH ? MEM_DEPTH : MEM_SIZE_DEPTH;
+  // Address bits required to index all memory words.
   localparam MEM_ABITS = $clog2(REAL_MEM_DEPTH);
+  // Skip the byte offset when selecting a word.
   localparam MEM_ABITS_LSB = $clog2(BE_SIZE);
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
+  // Memory request, write control, byte enables and data path.
   logic               req_int;
   logic               we_int;
   logic [BE_SIZE-1:0] be_int;
   logic [XLEN   -1:0] dout;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
+  // Start reads in SETUP for zero-wait ACCESS. Writes commit at the end of ACCESS.
+  assign req_int = psel & ((pwrite & penable) | (~pwrite & ~penable));
+  assign we_int  = psel & penable & pwrite;
+  assign be_int  = pstrb;
 
-  // Read on SETUP phase so data is ready on ACCESS phase (0 wait states);
-  // Write commits at the end of ACCESS phase.
-  assign req_int = PSEL & ((PWRITE & PENABLE) | (~PWRITE & ~PENABLE));
-  assign we_int  = PSEL & PENABLE & PWRITE;
-  assign be_int  = PSTRB;
-
+  // Use the word index above the byte offset for both reads and writes.
   peripheral_spram_generic_apb4 #(
     .ABITS(MEM_ABITS),
     .DBITS(XLEN)
-  ) spram_generic_apb4 (
-    .rst_ni(PRESETn),
-    .clk_i (PCLK),
+  ) u_memory (
+    .rst_ni(preset_n),
+    .clk_i (pclk),
 
     .req_i (req_int),
     .we_i  (we_int),
     .be_i  (be_int),
-    .addr_i(PADDR[MEM_ABITS_LSB+:MEM_ABITS]),
-    .din_i (PWDATA),
+    .addr_i(paddr[MEM_ABITS_LSB+:MEM_ABITS]),
+    .din_i (pwdata),
     .dout_o(dout)
   );
 
   // APB4 bus response
-  assign PRDATA  = dout;
-  assign PREADY  = 1'b1;
-  assign PSLVERR = 1'b0;
+  assign prdata  = dout;
+  assign pready  = 1'b1;
+  assign pslverr = 1'b0;
 endmodule

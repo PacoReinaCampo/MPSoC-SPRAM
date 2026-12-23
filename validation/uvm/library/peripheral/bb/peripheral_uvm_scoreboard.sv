@@ -38,61 +38,68 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Track byte updates and compare observed reads with the reference contents.
 class peripheral_uvm_scoreboard extends uvm_scoreboard;
   `uvm_component_utils(peripheral_uvm_scoreboard)
+  // Comparison counters, reference contents and connection to the monitor.
   uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) item_collect_export;
-  logic [15:0] golden [0:3];
+  logic [15:0] golden[0:3];
   int compare_cnt;
   int errors;
   int expected_cnt;
 
-  function new(string name = "scoreboard", uvm_component parent = null);
+  // Register the component with its parent.
+  function new(input string name = "scoreboard",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null);
     super.new(name, parent);
     item_collect_export = new("item_collect_export", this);
-    compare_cnt  = 0;
-    errors       = 0;
-    expected_cnt = 17;
+    compare_cnt         = 0;
+    errors              = 0;
+    expected_cnt        = 17;
     for (int i = 0; i < 4; i++) golden[i] = '0;
   endfunction
 
-  function void write(peripheral_uvm_sequence_item tr);
-      begin
-        string msg;
-        bit selected;
-        logic [1:0] idx;
-        selected = (tr.addr[BB_ADDR_WIDTH-1:2] == BB_BASE_ADDR[14:3]);
-        idx      = tr.addr[1:0];
-        if (tr.is_write) begin
-          if (tr.rdata !== 16'h0000) begin
-            msg = $sformatf("BB write at %h drove non-zero per_dout=%h", tr.addr, tr.rdata);
-            errors++;
-            `uvm_error("SCOREBOARD", msg);
-          end
-          if (selected) begin
-            if (tr.strb[0]) golden[idx][ 7:0] = tr.wdata[ 7:0];
-            if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
-          end
-        end else begin
-          logic [15:0] exp_val;
-          exp_val = selected ? golden[idx] : 16'h0000;
-          if (tr.rdata !== exp_val) begin
-            msg = $sformatf("BB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, exp_val);
-            errors++;
-            `uvm_error("SCOREBOARD", msg);
-          end
-        end
-        compare_cnt++;
+  // Check a completed transfer and apply selected byte updates.
+  function void write(  /* Observed transfer. */ input peripheral_uvm_sequence_item tr);
+    // Mismatch diagnostic and decoded location in the reference array.
+    string       msg;
+    bit          selected;
+    logic  [1:0] idx;
+    selected = (tr.addr[BB_ADDR_WIDTH-1:2] == BB_BASE_ADDR[14:3]);
+    idx      = tr.addr[1:0];
+    if (tr.is_write) begin
+      if (tr.rdata !== 16'h0000) begin
+        msg = $sformatf("BB write at %h drove non-zero per_dout=%h", tr.addr, tr.rdata);
+        errors++;
+        `uvm_error("SCOREBOARD", msg);
       end
+      if (selected) begin
+        if (tr.strb[0]) golden[idx][7:0] = tr.wdata[7:0];
+        if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
+      end
+    end else begin
+      // Unselected reads must return zero.
+      logic [15:0] exp_val;
+      exp_val = selected ? golden[idx] : 16'h0000;
+      if (tr.rdata !== exp_val) begin
+        msg = $sformatf("BB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, exp_val);
+        errors++;
+        `uvm_error("SCOREBOARD", msg);
+      end
+    end
+    compare_cnt++;
   endfunction
 
-  function void check_phase(uvm_phase phase);
+  // Fail the test on a mismatch or an unexpected transaction count.
+  function void check_phase(  /* Current UVM phase. */ input uvm_phase phase);
     super.check_phase(phase);
     if (errors != 0 || compare_cnt != expected_cnt)
-      `uvm_fatal(get_type_name(), $sformatf("UVM BB check failed: compared=%0d expected=%0d errors=%0d",
-                                            compare_cnt, expected_cnt, errors))
+      `uvm_fatal(get_type_name(), $sformatf(
+                 "UVM BB check failed: compared=%0d expected=%0d errors=%0d", compare_cnt, expected_cnt, errors))
   endfunction
 
-  function void report_phase(uvm_phase phase);
+  // Report the number of transfers checked.
+  function void report_phase(  /* Current UVM phase. */ input uvm_phase phase);
     super.report_phase(phase);
     $display("Peripheral uvm BB template PASS (%0d transactions)", compare_cnt);
   endfunction

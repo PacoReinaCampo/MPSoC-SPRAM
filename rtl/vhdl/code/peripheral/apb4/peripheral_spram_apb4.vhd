@@ -40,110 +40,109 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use ieee.math_real.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use ieee.math_real.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_apb4_pkg.all;
 
-use work.vhdl_pkg.all;
-use work.peripheral_apb4_pkg.all;
+-- APB4 single-port RAM with byte-level write selection.
 
 entity peripheral_spram_apb4 is
   generic (
-    MEM_SIZE  : integer := 0;           -- Memory in Bytes
-    MEM_DEPTH : integer := 256;         -- Memory depth
+    MEM_SIZE  : integer := 0;   -- Memory in Bytes
+    MEM_DEPTH : integer := 256; -- Memory depth
     PLEN      : integer := PADDR_SIZE;
     XLEN      : integer := PDATA_SIZE
-    );
+  );
   port (
-    PRESETn : in std_logic;
-    PCLK    : in std_logic;
+    -- Active-low reset and bus clock.
+    preset_n : in    std_logic;
+    pclk     : in    std_logic;
 
     -- APB4 Slave Interface
-    PSEL    : in  std_logic;
-    PENABLE : in  std_logic;
-    PADDR   : in  std_logic_vector(PLEN-1 downto 0);
-    PWRITE  : in  std_logic;
-    PWDATA  : in  std_logic_vector(XLEN-1 downto 0);
-    PSTRB   : in  std_logic_vector((XLEN+7)/8-1 downto 0);
-    PRDATA  : out std_logic_vector(XLEN-1 downto 0);
-    PREADY  : out std_logic;
-    PSLVERR : out std_logic
-    );
-end peripheral_spram_apb4;
+    psel    : in    std_logic;
+    penable : in    std_logic;
+    paddr   : in    std_logic_vector(PLEN - 1 downto 0);
+    pwrite  : in    std_logic;
+    pwdata  : in    std_logic_vector(XLEN - 1 downto 0);
+    pstrb   : in    std_logic_vector((XLEN + 7) / 8 - 1 downto 0);
+    prdata  : out   std_logic_vector(XLEN - 1 downto 0);
+    pready  : out   std_logic;
+    pslverr : out   std_logic
+  );
+end entity peripheral_spram_apb4;
+
+-- Start reads during setup and commit writes during access.
 
 architecture rtl of peripheral_spram_apb4 is
 
-  ------------------------------------------------------------------------------
-  -- Components
-  ------------------------------------------------------------------------------
-
   component peripheral_spram_generic_apb4
     generic (
+      -- Word address and data widths in bits.
       ABITS : integer := 10;
       DBITS : integer := 32
-      );
+    );
     port (
-      rst_ni : in std_logic;
-      clk_i  : in std_logic;
+      -- Clock and active-low reset inputs.
+      rst_ni : in    std_logic;
+      clk_i  : in    std_logic;
 
-      req_i : in std_logic;
-      we_i  : in std_logic;
-      be_i  : in std_logic_vector((DBITS+7)/8-1 downto 0);
+      -- Write qualification and byte selection.
+      req_i : in    std_logic;
+      we_i  : in    std_logic;
+      be_i  : in    std_logic_vector((DBITS + 7) / 8 - 1 downto 0);
 
-      addr_i : in  std_logic_vector(ABITS-1 downto 0);
-      din_i  : in  std_logic_vector(DBITS-1 downto 0);
-      dout_o : out std_logic_vector(DBITS-1 downto 0)
-      );
-  end component;
+      -- Word address and memory data path.
+      addr_i : in    std_logic_vector(ABITS - 1 downto 0);
+      din_i  : in    std_logic_vector(DBITS - 1 downto 0);
+      dout_o : out   std_logic_vector(DBITS - 1 downto 0)
+    );
+  end component peripheral_spram_generic_apb4;
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
-  constant BE_SIZE : integer := (XLEN+7)/8;
+  -- Number of byte lanes and corresponding address offset.
+  constant BE_SIZE : integer := (XLEN + 7) / 8;
 
-  constant MEM_SIZE_DEPTH : integer := 8*MEM_SIZE/XLEN;
+  -- Derive the implemented depth and address width from the requested capacity.
+  constant MEM_SIZE_DEPTH : integer := 8 * MEM_SIZE / XLEN;
   constant REAL_MEM_DEPTH : integer := maximum(MEM_DEPTH, MEM_SIZE_DEPTH);
   constant MEM_ABITS      : integer := integer(ceil(log2(real(REAL_MEM_DEPTH))));
   constant MEM_ABITS_LSB  : integer := integer(ceil(log2(real(BE_SIZE))));
 
-  ------------------------------------------------------------------------------
-  -- Variables
-  ------------------------------------------------------------------------------
+  -- Memory request, byte enables and data path.
   signal req_int : std_logic;
   signal we_int  : std_logic;
-  signal be_int  : std_logic_vector(BE_SIZE-1 downto 0);
-  signal dout    : std_logic_vector(XLEN-1 downto 0);
+  signal be_int  : std_logic_vector(BE_SIZE - 1 downto 0);
+  signal dout    : std_logic_vector(XLEN - 1 downto 0);
 
 begin
-  ------------------------------------------------------------------------------
-  -- Module Body
-  ------------------------------------------------------------------------------
 
   -- Read on SETUP phase so data is ready on ACCESS phase (0 wait states);
   -- Write commits at the end of ACCESS phase.
-  req_int <= PSEL and ((PWRITE and PENABLE) or (not PWRITE and not PENABLE));
-  we_int  <= PSEL and PENABLE and PWRITE;
-  be_int  <= PSTRB;
+  req_int <= psel and ((pwrite and penable) or (not pwrite and not penable));
+  we_int  <= psel and penable and pwrite;
+  be_int  <= pstrb;
 
-  spram_generic_apb4 : peripheral_spram_generic_apb4
+  -- Map the word address and enabled byte lanes to the storage array.
+  u_memory : peripheral_spram_generic_apb4
     generic map (
       ABITS => MEM_ABITS,
       DBITS => XLEN
-      )
+    )
     port map (
-      rst_ni => PRESETn,
-      clk_i  => PCLK,
-
+      rst_ni => preset_n,
+      clk_i  => pclk,
       req_i  => req_int,
       we_i   => we_int,
       be_i   => be_int,
-      addr_i => PADDR(MEM_ABITS+MEM_ABITS_LSB-1 downto MEM_ABITS_LSB),
-      din_i  => PWDATA,
+      addr_i => paddr(MEM_ABITS + MEM_ABITS_LSB - 1 downto MEM_ABITS_LSB),
+      din_i  => pwdata,
       dout_o => dout
-      );
+    );
 
   -- APB4 bus response
-  PRDATA  <= dout;
-  PREADY  <= '1';
-  PSLVERR <= '0';
-end rtl;
+  prdata  <= dout;
+  pready  <= '1';
+  pslverr <= '0';
+
+end architecture rtl;

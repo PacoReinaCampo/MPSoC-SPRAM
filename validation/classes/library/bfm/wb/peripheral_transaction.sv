@@ -38,16 +38,25 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Describe a request and the data and status sampled on completion.
 class peripheral_transaction;
-  rand bit [31:0] addr;
-  rand bit [31:0] wdata;
-  rand bit [3:0] strb;
-  bit      [2:0] cti = CTI_CLASSIC;
-  bit      [1:0] bte = BTE_LINEAR;
-  bit                 is_write;
-  bit      [31:0] rdata;
-  bit                 err;
+  rand bit [31:0] addr;  // Aligned byte address.
+  rand bit [31:0] wdata;  // Write data before byte masking.
+  rand bit [ 3:0] strb;  // Enabled byte lanes.
 
-  constraint addr_c { addr[1:0] == 2'b00; addr inside {[32'h0000_0000:32'h0000_003C]}; }
-  constraint strb_c { strb != '0; }
+  // Use classic linear cycles unless the sequence selects a burst.
+  bit [2:0] cti = CTI_CLASSIC;
+  bit [1:0] bte = BTE_LINEAR;
+
+  // Transfer direction and sampled response.
+  bit        is_write;
+  bit [31:0] rdata;
+  bit        err;
+
+  // Limit randomized accesses to the implemented window and select at least one byte.
+  constraint addr_c {
+    addr[1:0] == 2'b00;
+    addr inside {[32'h0000_0000 : 32'h0000_003C]};
+  }
+  constraint strb_c {strb != '0;}
 endclass

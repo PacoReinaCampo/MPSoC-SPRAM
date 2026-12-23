@@ -38,16 +38,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Generate write and readback pairs followed by an unmapped read.
 class peripheral_generator;
+  // Write/read pair count and mailbox for generated transfers.
   int count;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver);
+  // Keep the mailbox consumed by the driver.
+  function new(  /* Requests for the bus driver. */ input mailbox#(peripheral_transaction) generator_to_driver);
     this.generator_to_driver = generator_to_driver;
   endfunction
 
+  // Send each randomized write and a read of the same address to the driver.
   task run();
-    peripheral_transaction wr_tr, rd_tr;
+    // Use distinct objects for each write and its readback.
+    peripheral_transaction wr_tr;
+    peripheral_transaction rd_tr;
     // Directed + constrained-random write/read pairs
     for (int i = 0; i < count; i++) begin
       wr_tr = new();
@@ -56,7 +62,7 @@ class peripheral_generator;
       wr_tr.strb     = (i == 0) ? 2'b11 : ((i == 1) ? 2'b01 : ((i == 2) ? 2'b10 : 2'b11));
       generator_to_driver.put(wr_tr);
 
-      rd_tr = new();
+      rd_tr          = new();
       rd_tr.addr     = wr_tr.addr;
       rd_tr.wdata    = '0;
       rd_tr.strb     = 2'b11;
@@ -64,7 +70,7 @@ class peripheral_generator;
       generator_to_driver.put(rd_tr);
     end
     // Out-of-range / unselected check
-    rd_tr = new();
+    rd_tr          = new();
     rd_tr.addr     = 14'h0010;
     rd_tr.wdata    = '0;
     rd_tr.strb     = 2'b11;

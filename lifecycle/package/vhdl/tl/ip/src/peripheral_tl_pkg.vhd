@@ -40,10 +40,11 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use ieee.math_real.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use ieee.math_real.all;
 
+-- Transfer sizes, burst and protection encodings for the core bus interface.
 package peripheral_biu_pkg is
 
   -- TILELINK Constants Package
@@ -54,6 +55,7 @@ package peripheral_biu_pkg is
   constant HSIZE_QWORD : std_logic_vector(2 downto 0) := "100";
   constant UNDEF_SIZE  : std_logic_vector(2 downto 0) := "XXX";
 
+  -- TileLink transfer parameters and protocol encodings.
   constant HBURST_SINGLE : std_logic_vector(2 downto 0) := "000";
   constant HBURST_INCR   : std_logic_vector(2 downto 0) := "001";
   constant HBURST_WRAP4  : std_logic_vector(2 downto 0) := "010";
@@ -82,12 +84,13 @@ package peripheral_biu_pkg is
   constant CACHEABLE_PRIVILEGED_INSTRUCTION    : std_logic_vector(2 downto 0) := "110";
   constant CACHEABLE_PRIVILEGED_DATA           : std_logic_vector(2 downto 0) := "111";
 
-end peripheral_biu_pkg;
+end package peripheral_biu_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
+-- TileLink interface constants and protocol definitions.
 package peripheral_tl_pkg is
 
   -- TileLink 1.8 TL-UL widths
@@ -98,12 +101,12 @@ package peripheral_tl_pkg is
   constant TL_SOURCE_WIDTH : integer := 4;
 
   -- Channel A Opcodes (Master -> Slave)
-  constant TL_A_PUT_FULL_DATA    : std_logic_vector(2 downto 0) := "000";
-  constant TL_A_PUT_PARTIAL_DATA : std_logic_vector(2 downto 0) := "001";
-  constant TL_A_GET              : std_logic_vector(2 downto 0) := "100";
+  constant OPCODE_TL_A_PUT_FULL_DATA    : std_logic_vector(2 downto 0) := "000";
+  constant OPCODE_TL_A_PUT_PARTIAL_DATA : std_logic_vector(2 downto 0) := "001";
+  constant OPCODE_TL_A_GET              : std_logic_vector(2 downto 0) := "100";
 
   -- Channel D Opcodes (Slave -> Master)
-  constant TL_D_ACCESS_ACK      : std_logic_vector(2 downto 0) := "000";
-  constant TL_D_ACCESS_ACK_DATA : std_logic_vector(2 downto 0) := "001";
+  constant OPCODE_TL_D_ACCESS_ACK      : std_logic_vector(2 downto 0) := "000";
+  constant OPCODE_TL_D_ACCESS_ACK_DATA : std_logic_vector(2 downto 0) := "001";
 
-end peripheral_tl_pkg;
+end package peripheral_tl_pkg;

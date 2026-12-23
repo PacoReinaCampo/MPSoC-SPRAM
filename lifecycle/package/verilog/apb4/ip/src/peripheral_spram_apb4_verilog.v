@@ -38,35 +38,37 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the fixed-width Vivado IP pins to the APB4 RAM controller.
 module peripheral_spram_apb4_verilog (
   // Common and peripheral signals
-  input  wire         PRESETn,
-  input  wire         PCLK,
+  input wire preset_n,
+  input wire pclk,
 
   // APB4 slave interface
-  input  wire [ 31:0] s_apb4_paddr,
-  input  wire         s_apb4_psel,
-  input  wire         s_apb4_penable,
-  input  wire         s_apb4_pwrite,
-  input  wire [ 31:0] s_apb4_pwdata,
-  input  wire [  3:0] s_apb4_pstrb,
-  output wire [ 31:0] s_apb4_prdata,
-  output wire         s_apb4_pready,
-  output wire         s_apb4_pslverr
+  input  wire [31:0] s_apb4_paddr,
+  input  wire        s_apb4_psel,
+  input  wire        s_apb4_penable,
+  input  wire        s_apb4_pwrite,
+  input  wire [31:0] s_apb4_pwdata,
+  input  wire [ 3:0] s_apb4_pstrb,
+  output wire [31:0] s_apb4_prdata,
+  output wire        s_apb4_pready,
+  output wire        s_apb4_pslverr
 );
 
+  // Connect the packaged bus signals to the memory controller.
   peripheral_spram_apb4 u_peripheral (
-    .PADDR                  (s_apb4_paddr),
-    .PRESETn                (PRESETn),
-    .PCLK                   (PCLK),
-    .PSEL                   (s_apb4_psel),
-    .PENABLE                (s_apb4_penable),
-    .PWRITE                 (s_apb4_pwrite),
-    .PWDATA                 (s_apb4_pwdata),
-    .PSTRB                  (s_apb4_pstrb),
-    .PRDATA                 (s_apb4_prdata),
-    .PREADY                 (s_apb4_pready),
-    .PSLVERR                (s_apb4_pslverr)
+    .paddr   (s_apb4_paddr),
+    .preset_n(preset_n),
+    .pclk    (pclk),
+    .psel    (s_apb4_psel),
+    .penable (s_apb4_penable),
+    .pwrite  (s_apb4_pwrite),
+    .pwdata  (s_apb4_pwdata),
+    .pstrb   (s_apb4_pstrb),
+    .prdata  (s_apb4_prdata),
+    .pready  (s_apb4_pready),
+    .pslverr (s_apb4_pslverr)
   );
 
 endmodule

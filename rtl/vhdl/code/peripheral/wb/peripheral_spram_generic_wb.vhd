@@ -41,43 +41,48 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use ieee.math_real.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use ieee.math_real.all;
+  use work.vhdl_pkg.all;
+  use work.peripheral_wb_pkg.all;
 
-use work.vhdl_pkg.all;
-use work.peripheral_wb_pkg.all;
+-- Byte-writable word storage for the Wishbone RAM adapter.
 
 entity peripheral_spram_generic_wb is
   generic (
+    -- Memory depth and optional file selection.
     DEPTH   : integer := 256;
     MEMFILE : string  := "";
 
+    -- Word address and data widths in bits.
     AW : integer := integer(ceil(log2(real(DEPTH))));
     DW : integer := 32
-    );
+  );
   port (
-    clk   : in  std_logic;
-    we    : in  std_logic_vector(3 downto 0);
-    din   : in  std_logic_vector(DW-1 downto 0);
-    waddr : in  std_logic_vector(AW-1 downto 0);
-    raddr : in  std_logic_vector(AW-1 downto 0);
-    dout  : out std_logic_vector(DW-1 downto 0)
-    );
-end peripheral_spram_generic_wb;
+    -- Memory clock and access controls.
+    clk   : in    std_logic;
+    we    : in    std_logic_vector(3 downto 0);
+    din   : in    std_logic_vector(DW - 1 downto 0);
+    waddr : in    std_logic_vector(AW - 1 downto 0);
+    raddr : in    std_logic_vector(AW - 1 downto 0);
+    dout  : out   std_logic_vector(DW - 1 downto 0)
+  );
+end entity peripheral_spram_generic_wb;
+
+-- Write selected bytes on the rising edge and provide registered readback.
 
 architecture rtl of peripheral_spram_generic_wb is
-  ------------------------------------------------------------------------------
-  -- Variables
-  ------------------------------------------------------------------------------
-  signal mem : std_logic_matrix(DEPTH-1 downto 0)(DW-1 downto 0);
+
+  -- Storage indexed by the word address.
+  signal mem : std_logic_matrix_t(DEPTH - 1 downto 0)(DW - 1 downto 0);
 
 begin
-  ------------------------------------------------------------------------------
-  -- Module Body
-  ------------------------------------------------------------------------------
-  processing_0 : process (clk)
+
+  -- Apply byte writes while returning the previous word at the read address.
+  p_memory_access : process (clk)
   begin
+
     if (rising_edge(clk)) then
       if (we(0) = '1') then
         mem(to_integer(unsigned(waddr)))(7 downto 0) <= din(7 downto 0);
@@ -93,8 +98,12 @@ begin
       end if;
       dout <= mem(to_integer(unsigned(raddr)));
     end if;
-  end process;
 
-  generating_0 : if (MEMFILE /= "") generate
-  end generate;
-end rtl;
+  end process p_memory_access;
+
+  -- A nonempty file name selects an empty initialization hook.
+
+  gen_memory_file : if gen_file_specified : (MEMFILE /= "") generate
+  end generate gen_memory_file;
+
+end architecture rtl;

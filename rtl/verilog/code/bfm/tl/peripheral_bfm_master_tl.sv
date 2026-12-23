@@ -1,14 +1,16 @@
+// TileLink master port shell. This module has no transaction logic.
 module peripheral_bfm_master_tl #(
-  parameter TL_AW=32,                        // Address width in bits
-  parameter TL_DW=32,                        // Data width in bits
-  parameter TL_SRCW=8,                       // Source id width in bits
-  parameter TL_SINKW=1,                      // Sink id width in bits
-  parameter TL_DBW=(TL_DW>>3),               // Data mask width in bits
-  parameter TL_SZW=$clog2($clog2(TL_DBW)+1)  // Size width in bits
+  // TileLink address, data and channel metadata widths.
+  parameter TL_AW    = 32,                         // Address width in bits
+  parameter TL_DW    = 32,                         // Data width in bits
+  parameter TL_SRCW  = 8,                          // Source id width in bits
+  parameter TL_SINKW = 1,                          // Sink id width in bits
+  parameter TL_DBW   = (TL_DW >> 3),               // Data mask width in bits
+  parameter TL_SZW   = $clog2($clog2(TL_DBW) + 1)  // Size width in bits
 ) (
   // Global Signals
-  input  wire clk,
-  input  wire reset,
+  input wire clk,
+  input wire reset,
 
   // Channel A Signals (Mandatory)
   output reg  [         2:0] a_opcode,

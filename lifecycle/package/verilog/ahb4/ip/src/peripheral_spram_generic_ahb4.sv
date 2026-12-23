@@ -38,10 +38,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Synchronous word reads and byte writes use separate addresses. Reset does not clear RAM.
 module peripheral_spram_generic_ahb4 #(
+  // Word index and data widths in bits.
   parameter ABITS = 10,
   parameter DBITS = 32
 ) (
+  // The interface carries reset for compatibility. Only the rising clock edge updates storage.
   input rst_ni,
   input clk_i,
 
@@ -56,41 +59,35 @@ module peripheral_spram_generic_ahb4 #(
   output reg [DBITS     -1:0] dout_o
 );
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Variables
-  //////////////////////////////////////////////////////////////////////////////
-
-  genvar i;
+  // Elaboration index of the independently writable byte.
+  genvar byte_lane;
 
   logic [DBITS-1:0] mem_array[2**ABITS -1:0];  // memory array
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Body
-  //////////////////////////////////////////////////////////////////////////////
-
-  // write side
   generate
-    for (i = 0; i < (DBITS + 7) / 8; i = i + 1) begin : write
-      if (i * 8 + 8 > DBITS) begin
-        always @(posedge clk_i) begin
-          if (we_i && be_i[i]) begin
-            mem_array[waddr_i][DBITS-1:i*8] <= din_i[DBITS-1:i*8];
+    // Generate independent writes for each byte lane.
+    for (byte_lane = 0; byte_lane < (DBITS + 7) / 8; byte_lane = byte_lane + 1) begin : gen_byte_lanes
+      // Restrict the part select when the lane extends beyond the word.
+      if (byte_lane * 8 + 8 > DBITS) begin : gen_partial_byte
+        // Update only the implemented bits of the final byte lane.
+        always @(posedge clk_i) begin : p_write_tail
+          if (we_i && be_i[byte_lane]) begin
+            mem_array[waddr_i][DBITS-1:byte_lane*8] <= din_i[DBITS-1:byte_lane*8];
           end
         end
-      end else begin
-        always @(posedge clk_i) begin
-          if (we_i && be_i[i]) begin
-            mem_array[waddr_i][i*8+:8] <= din_i[i*8+:8];
+      end else begin : gen_full_byte  // All eight bits are present.
+        // Commit the selected byte on the rising edge.
+        always @(posedge clk_i) begin : p_write_byte
+          if (we_i && be_i[byte_lane]) begin
+            mem_array[waddr_i][byte_lane*8+:8] <= din_i[byte_lane*8+:8];
           end
         end
       end
     end
   endgenerate
 
-  // read side
-
-  // per Altera's recommendations. Prevents bypass logic
-  always @(posedge clk_i) begin
+  // Capture the word at the read address even during a write.
+  always @(posedge clk_i) begin : p_read_data
     dout_o <= mem_array[raddr_i];
   end
 endmodule

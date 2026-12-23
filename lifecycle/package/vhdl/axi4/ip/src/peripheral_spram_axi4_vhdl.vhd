@@ -40,79 +40,85 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use ieee.math_real.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use ieee.math_real.all;
+
+-- Expose the AXI4 RAM with the physical ports used by the IP package.
 
 entity peripheral_spram_axi4_vhdl is
   port (
     -- Global Signals
-    s_axi_aclk     : in  std_logic;
-    s_axi_aresetn  : in  std_logic;
+    s_axi_aclk    : in    std_logic;
+    s_axi_aresetn : in    std_logic;
 
     -- Write Address Channel
-    s_axi_awid     : in  std_logic_vector(9 downto 0);
-    s_axi_awaddr   : in  std_logic_vector(12 downto 0);
-    s_axi_awlen    : in  std_logic_vector(7 downto 0);
-    s_axi_awsize   : in  std_logic_vector(2 downto 0);
-    s_axi_awburst  : in  std_logic_vector(1 downto 0);
-    s_axi_awlock   : in  std_logic;
-    s_axi_awcache  : in  std_logic_vector(3 downto 0);
-    s_axi_awprot   : in  std_logic_vector(2 downto 0);
-    s_axi_awqos    : in  std_logic_vector(3 downto 0);
-    s_axi_awregion : in  std_logic_vector(3 downto 0);
-    s_axi_awuser   : in  std_logic_vector(9 downto 0);
-    s_axi_awvalid  : in  std_logic;
-    s_axi_awready  : out std_logic;
+    s_axi_awid     : in    std_logic_vector(9 downto 0);
+    s_axi_awaddr   : in    std_logic_vector(12 downto 0);
+    s_axi_awlen    : in    std_logic_vector(7 downto 0);
+    s_axi_awsize   : in    std_logic_vector(2 downto 0);
+    s_axi_awburst  : in    std_logic_vector(1 downto 0);
+    s_axi_awlock   : in    std_logic;
+    s_axi_awcache  : in    std_logic_vector(3 downto 0);
+    s_axi_awprot   : in    std_logic_vector(2 downto 0);
+    s_axi_awqos    : in    std_logic_vector(3 downto 0);
+    s_axi_awregion : in    std_logic_vector(3 downto 0);
+    s_axi_awuser   : in    std_logic_vector(9 downto 0);
+    s_axi_awvalid  : in    std_logic;
+    s_axi_awready  : out   std_logic;
 
     -- Write Data Channel
-    s_axi_wdata    : in  std_logic_vector(63 downto 0);
-    s_axi_wstrb    : in  std_logic_vector(7 downto 0);
-    s_axi_wlast    : in  std_logic;
-    s_axi_wuser    : in  std_logic_vector(9 downto 0);
-    s_axi_wvalid   : in  std_logic;
-    s_axi_wready   : out std_logic;
+    s_axi_wdata  : in    std_logic_vector(63 downto 0);
+    s_axi_wstrb  : in    std_logic_vector(7 downto 0);
+    s_axi_wlast  : in    std_logic;
+    s_axi_wuser  : in    std_logic_vector(9 downto 0);
+    s_axi_wvalid : in    std_logic;
+    s_axi_wready : out   std_logic;
 
     -- Write Response Channel
-    s_axi_bid      : out std_logic_vector(9 downto 0);
-    s_axi_bresp    : out std_logic_vector(1 downto 0);
-    s_axi_buser    : out std_logic_vector(9 downto 0);
-    s_axi_bvalid   : out std_logic;
-    s_axi_bready   : in  std_logic;
+    s_axi_bid    : out   std_logic_vector(9 downto 0);
+    s_axi_bresp  : out   std_logic_vector(1 downto 0);
+    s_axi_buser  : out   std_logic_vector(9 downto 0);
+    s_axi_bvalid : out   std_logic;
+    s_axi_bready : in    std_logic;
 
     -- Read Address Channel
-    s_axi_arid     : in  std_logic_vector(9 downto 0);
-    s_axi_araddr   : in  std_logic_vector(12 downto 0);
-    s_axi_arlen    : in  std_logic_vector(7 downto 0);
-    s_axi_arsize   : in  std_logic_vector(2 downto 0);
-    s_axi_arburst  : in  std_logic_vector(1 downto 0);
-    s_axi_arlock   : in  std_logic;
-    s_axi_arcache  : in  std_logic_vector(3 downto 0);
-    s_axi_arprot   : in  std_logic_vector(2 downto 0);
-    s_axi_arqos    : in  std_logic_vector(3 downto 0);
-    s_axi_arregion : in  std_logic_vector(3 downto 0);
-    s_axi_aruser   : in  std_logic_vector(9 downto 0);
-    s_axi_arvalid  : in  std_logic;
-    s_axi_arready  : out std_logic;
+    s_axi_arid     : in    std_logic_vector(9 downto 0);
+    s_axi_araddr   : in    std_logic_vector(12 downto 0);
+    s_axi_arlen    : in    std_logic_vector(7 downto 0);
+    s_axi_arsize   : in    std_logic_vector(2 downto 0);
+    s_axi_arburst  : in    std_logic_vector(1 downto 0);
+    s_axi_arlock   : in    std_logic;
+    s_axi_arcache  : in    std_logic_vector(3 downto 0);
+    s_axi_arprot   : in    std_logic_vector(2 downto 0);
+    s_axi_arqos    : in    std_logic_vector(3 downto 0);
+    s_axi_arregion : in    std_logic_vector(3 downto 0);
+    s_axi_aruser   : in    std_logic_vector(9 downto 0);
+    s_axi_arvalid  : in    std_logic;
+    s_axi_arready  : out   std_logic;
 
     -- Read Data Channel
-    s_axi_rid      : out std_logic_vector(9 downto 0);
-    s_axi_rdata    : out std_logic_vector(63 downto 0);
-    s_axi_rresp    : out std_logic_vector(1 downto 0);
-    s_axi_rlast    : out std_logic;
-    s_axi_ruser    : out std_logic_vector(9 downto 0);
-    s_axi_rvalid   : out std_logic;
-    s_axi_rready   : in  std_logic
-    );
-end peripheral_spram_axi4_vhdl;
+    s_axi_rid    : out   std_logic_vector(9 downto 0);
+    s_axi_rdata  : out   std_logic_vector(63 downto 0);
+    s_axi_rresp  : out   std_logic_vector(1 downto 0);
+    s_axi_rlast  : out   std_logic;
+    s_axi_ruser  : out   std_logic_vector(9 downto 0);
+    s_axi_rvalid : out   std_logic;
+    s_axi_rready : in    std_logic
+  );
+end entity peripheral_spram_axi4_vhdl;
+
+-- Map the packaged interface to the underlying memory controller.
 
 architecture rtl of peripheral_spram_axi4_vhdl is
+
 begin
+
   -- 1024 words of 64 bits in an 8 KiB address window.
-  peripheral_spram_axi4_i : entity work.peripheral_spram_axi4
+  u_peripheral : entity work.peripheral_spram_axi4
     generic map (
       AXI_ADDR_WIDTH => 13
-      )
+    )
     port map (
       clk_i         => s_axi_aclk,
       rst_ni        => s_axi_aresetn,
@@ -160,5 +166,6 @@ begin
       axi_r_user    => s_axi_ruser,
       axi_r_valid   => s_axi_rvalid,
       axi_r_ready   => s_axi_rready
-      );
-end rtl;
+    );
+
+end architecture rtl;

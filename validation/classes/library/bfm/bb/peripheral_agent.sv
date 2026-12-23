@@ -38,21 +38,27 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Group the driver and monitor with the source of bus transactions.
 class peripheral_agent;
+  // Driver, monitor and stimulus handles.
   peripheral_driver    driver;
   peripheral_monitor   monitor;
   peripheral_generator generator;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(virtual peripheral_design_if vif, mailbox #(peripheral_transaction) monitor_to_scoreboard);
+  // Connect the generator, driver and monitor through typed mailboxes.
+  function new(input virtual peripheral_design_if vif,  // Shared bus interface.
+               input mailbox#(peripheral_transaction) monitor_to_scoreboard);
     generator_to_driver = new();
-    driver    = new(generator_to_driver, vif);
-    monitor   = new(monitor_to_scoreboard, vif);
-    generator = new(generator_to_driver);
+    driver              = new(generator_to_driver, vif);
+    monitor             = new(monitor_to_scoreboard, vif);
+    generator           = new(generator_to_driver);
   endfunction
 
+  // Start stimulus, drive and observation concurrently.
   task run();
-    fork
+    // Let all three agent tasks continue after this task returns.
+    fork : blk_agent_tasks
       driver.run();
       monitor.run();
       generator.run();

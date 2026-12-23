@@ -38,6 +38,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Define size, burst and protection encodings for the BIU adapter.
 package peripheral_biu_pkg;
 
   // TILELINK Constants Package
@@ -48,6 +49,7 @@ package peripheral_biu_pkg;
   localparam HSIZE_QWORD = 3'b100;
   localparam UNDEF_SIZE = 3'bxxx;
 
+  // Burst modes and lengths used by the BIU.
   localparam HBURST_SINGLE = 3'b000;
   localparam HBURST_INCR = 3'b001;
   localparam HBURST_WRAP4 = 3'b010;
@@ -78,25 +80,23 @@ package peripheral_biu_pkg;
 
 endpackage
 
+// Define TL-UL channel widths and request and response opcodes.
 package peripheral_tl_pkg;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants (TileLink 1.8 TL-UL)
-  //////////////////////////////////////////////////////////////////////////////
-
-  localparam TL_ADDR_WIDTH   = 32;
-  localparam TL_DATA_WIDTH   = 32;
-  localparam TL_MASK_WIDTH   = TL_DATA_WIDTH / 8;
-  localparam TL_SIZE_WIDTH   = 2;
+  // Default widths for TL-UL address, payload and control fields.
+  localparam TL_ADDR_WIDTH = 32;
+  localparam TL_DATA_WIDTH = 32;
+  localparam TL_MASK_WIDTH = TL_DATA_WIDTH / 8;
+  localparam TL_SIZE_WIDTH = 2;
   localparam TL_SOURCE_WIDTH = 4;
 
   // Channel A Opcodes (Master -> Slave)
-  localparam [2:0] TL_A_PUT_FULL_DATA    = 3'd0;
-  localparam [2:0] TL_A_PUT_PARTIAL_DATA = 3'd1;
-  localparam [2:0] TL_A_GET              = 3'd4;
+  localparam [2:0] OPCODE_TL_A_PUT_FULL_DATA = 3'd0;
+  localparam [2:0] OPCODE_TL_A_PUT_PARTIAL_DATA = 3'd1;
+  localparam [2:0] OPCODE_TL_A_GET = 3'd4;
 
   // Channel D Opcodes (Slave -> Master)
-  localparam [2:0] TL_D_ACCESS_ACK      = 3'd0;
-  localparam [2:0] TL_D_ACCESS_ACK_DATA = 3'd1;
+  localparam [2:0] OPCODE_TL_D_ACCESS_ACK = 3'd0;
+  localparam [2:0] OPCODE_TL_D_ACCESS_ACK_DATA = 3'd1;
 
 endpackage

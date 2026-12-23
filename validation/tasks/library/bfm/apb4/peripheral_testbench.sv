@@ -42,32 +42,40 @@
 
 import peripheral_apb4_pkg::*;
 
-module peripheral_testbench;
+// Connect the APB4 model to the task-based testbench.
+module peripheral_tb;
+  // Two-state clock starts low.
   bit pclk;
 
-  always #5 pclk = ~pclk;
+  // Toggle every five simulation time units.
+  always #5 begin : p_clock
+    pclk = ~pclk;
+  end
 
-  peripheral_design_if vif (pclk);
+  // Share the clock and bus signals with the stimulus and checks.
+  peripheral_design_if u_bus (pclk);
 
-  peripheral_design dut (
-    .pclk   (vif.pclk),
-    .presetn(vif.presetn),
-    .paddr  (vif.paddr),
-    .pprot  (vif.pprot),
-    .psel   (vif.psel),
-    .penable(vif.penable),
-    .pwrite (vif.pwrite),
-    .pwdata (vif.pwdata),
-    .pstrb  (vif.pstrb),
-    .pready (vif.pready),
-    .prdata (vif.prdata),
-    .pslverr(vif.pslverr)
+  // Connect the slave to the test interface.
+  peripheral_design u_dut (
+    .pclk    (u_bus.pclk),
+    .preset_n(u_bus.preset_n),
+    .paddr   (u_bus.paddr),
+    .pprot   (u_bus.pprot),
+    .psel    (u_bus.psel),
+    .penable (u_bus.penable),
+    .pwrite  (u_bus.pwrite),
+    .pwdata  (u_bus.pwdata),
+    .pstrb   (u_bus.pstrb),
+    .pready  (u_bus.pready),
+    .prdata  (u_bus.prdata),
+    .pslverr (u_bus.pslverr)
   );
 
-  initial begin
+  // Record the directed checks and finish after the final response.
+  initial begin : p_run_test
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
-    vif.run();
+    $dumpvars(0, peripheral_tb);
+    u_bus.run();
     $display("Peripheral tasks APB4 template PASS");
     $finish;
   end

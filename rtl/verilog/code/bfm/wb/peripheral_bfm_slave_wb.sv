@@ -38,6 +38,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// AXI-style slave port shell. This module has no transaction logic.
 module peripheral_bfm_slave_wb (
 
   // Global Signals
@@ -64,7 +65,7 @@ module peripheral_bfm_slave_wb (
   input  wire        wvalid,  // Write Valid
   output reg         wready,  // Write Ready
 
-  // Write Response CHannel
+  // Write Response Channel
   output reg  [3:0] bid,     // Response ID
   output reg  [1:0] bresp,   // Write Response
   output reg        bvalid,  // Write Response Valid

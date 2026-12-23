@@ -38,31 +38,41 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Represent a bus request and response for UVM field automation.
 class peripheral_uvm_sequence_item extends uvm_sequence_item;
-  rand bit [31:0] addr;
-  rand bit [31:0] wdata;
-  rand bit [3:0] strb;
-  bit      [2:0] cti = CTI_CLASSIC;
-  bit      [1:0] bte = BTE_LINEAR;
-  bit                 is_write;
-  bit      [31:0] rdata;
-  bit                 err;
+  rand bit [31:0] addr;  // Aligned byte address.
+  rand bit [31:0] wdata;  // Write data before byte masking.
+  rand bit [ 3:0] strb;  // Enabled byte lanes.
 
-  function new(string name = "peripheral_uvm_sequence_item");
+  // Use classic linear cycles unless the sequence selects a burst.
+  bit [2:0] cti = CTI_CLASSIC;
+  bit [1:0] bte = BTE_LINEAR;
+
+  // Transfer direction and sampled response.
+  bit        is_write;
+  bit [31:0] rdata;
+  bit        err;
+
+  // Initialize the UVM object name.
+  function new(  /* Instance name in the UVM hierarchy. */ input string name = "peripheral_uvm_sequence_item");
     super.new(name);
   endfunction
 
   `uvm_object_utils_begin(peripheral_uvm_sequence_item)
-    `uvm_field_int(addr,     UVM_ALL_ON)
-    `uvm_field_int(wdata,    UVM_ALL_ON)
-    `uvm_field_int(strb,     UVM_ALL_ON)
-    `uvm_field_int(cti,      UVM_ALL_ON)
-    `uvm_field_int(bte,      UVM_ALL_ON)
+    `uvm_field_int(addr, UVM_ALL_ON)
+    `uvm_field_int(wdata, UVM_ALL_ON)
+    `uvm_field_int(strb, UVM_ALL_ON)
+    `uvm_field_int(cti, UVM_ALL_ON)
+    `uvm_field_int(bte, UVM_ALL_ON)
     `uvm_field_int(is_write, UVM_ALL_ON)
-    `uvm_field_int(rdata,    UVM_ALL_ON)
-    `uvm_field_int(err,      UVM_ALL_ON)
+    `uvm_field_int(rdata, UVM_ALL_ON)
+    `uvm_field_int(err, UVM_ALL_ON)
   `uvm_object_utils_end
 
-  constraint addr_c { addr[1:0] == 2'b00; addr inside {[32'h0000_0000:32'h0000_003C]}; }
-  constraint strb_c { strb != '0; }
+  // Limit randomized accesses to the implemented window and select at least one byte.
+  constraint addr_c {
+    addr[1:0] == 2'b00;
+    addr inside {[32'h0000_0000 : 32'h0000_003C]};
+  }
+  constraint strb_c {strb != '0;}
 endclass
